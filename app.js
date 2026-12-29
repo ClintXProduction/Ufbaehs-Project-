@@ -50,7 +50,7 @@ async function load() {
 
 function tab(name) {
   for (const b of document.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === name);
-  for (const id of ['flasher', 'vault', 'studio']) $(id).hidden = id !== name;
+  for (const id of ['flasher', 'vault', 'guide', 'studio']) $(id).hidden = id !== name;
 }
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => tab(b.dataset.tab));
 function setMode(c) {
@@ -182,6 +182,8 @@ let started = false;
 function applyDesign(site) {
   const d = { ...base, ...site.design };
   for (const [id, k] of [['siteName', 'title'], ['headline', 'headline'], ['subtitle', 'subtitle'], ['notice', 'notice'], ['disclaimer', 'disclaimer']]) $(id).textContent = d[k];
+  $('headline').setAttribute('aria-label', d.headline);
+  $('headline').replaceChildren(...[...d.headline].map((c, i) => el('span', c, { ariaHidden: 'true', style: `animation-delay:${i * 0.09}s` })));
   document.title = d.title; $('notice').hidden = !d.notice;
   for (const k of ['green', 'bg', 'card']) document.documentElement.style.setProperty('--' + k, d[k]);
   document.body.style.background = d.bg;
@@ -274,6 +276,14 @@ $('passForm').onsubmit = async e => {
   if (!error && user) ({ error } = await sb.rpc('rename_admin', { new_user: user }));
   say(error ? error.message : 'Saved'); if (!error) e.target.reset();
 };
+$('support').textContent = navigator.serial ? '🟢 Supported ang browser' : '🔴 Walang Web Serial: gumamit ng Chrome o Edge';
+$('share').onclick = async () => {
+  try {
+    if (navigator.share) await navigator.share({ title: document.title, url: location.href });
+    else { await navigator.clipboard.writeText(location.href); $('share').textContent = 'Copied!'; }
+  } catch {}
+};
+$('saveLog').onclick = () => el('a', '', { href: URL.createObjectURL(new Blob([$('log').textContent])), download: 'flash-log.txt' }).click();
 log('Web Serial ready @ 115200 baud.');
 load();
 sb.rpc('visit').then(({ data }) => { if (data) $('visits').textContent = data.toLocaleString(); });
