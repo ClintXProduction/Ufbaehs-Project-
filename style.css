@@ -26,3 +26,10 @@ dialog{width:min(580px,94vw);background:var(--card);color:inherit;border:1px sol
 h1{animation:glow 3s ease-in-out infinite alternate}@keyframes glow{to{text-shadow:0 0 30px var(--green)}}
 @media(prefers-reduced-motion:reduce){h1{animation:none}}
 .note{border-color:var(--green)}#msg{position:sticky;bottom:8px;color:var(--cyan)}
+nav{flex-wrap:wrap}nav>div{order:3;width:100%;display:flex;justify-content:center;gap:4px;overflow-x:auto}
+nav button{white-space:nowrap;padding:8px 12px;border-bottom:2px solid transparent}nav button.on{border-radius:0;background:none;color:var(--green)}
+@media(min-width:700px){nav{flex-wrap:nowrap}nav>div{order:0;width:auto}}
+h1{animation:none}h1 span{display:inline-block;white-space:pre;animation:wave 2.4s ease-in-out infinite}
+@keyframes wave{0%,60%,100%{transform:none;color:var(--cyan)}30%{transform:translateY(-7px);color:var(--green);text-shadow:0 0 22px var(--green)}}
+.brand img{animation:pulse 2.4s ease-in-out infinite alternate}@keyframes pulse{to{box-shadow:0 0 36px var(--green)}}
+@media(prefers-reduced-motion:reduce){h1 span,.brand img{animation:none}}
