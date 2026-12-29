@@ -37,3 +37,5 @@ h1{animation:none}h1 span{display:inline-block;white-space:pre;animation:wave 2.
 #flasher{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
 #guide,#vault,.studio{max-width:860px;margin:auto}}
 #msg{position:fixed;left:12px;right:12px;bottom:12px;z-index:5;max-width:600px;margin:auto;padding:10px;background:var(--card);border:1px solid var(--green);border-radius:8px;text-align:center}#msg:empty{display:none}#saved{white-space:pre-line;color:var(--green)}
+#linksDialog{text-align:left}#linksDialog h3{margin-top:14px}#linksDialog>button{float:right}
+#wiringBox .bar{justify-content:space-between}
