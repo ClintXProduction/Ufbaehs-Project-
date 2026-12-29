@@ -35,6 +35,7 @@ function choose(x) {
   const w = x?.wiring_url || site?.wiring_url;
   $('wiring').hidden = !w; if (w) $('wiring').src = w;
   $('linksTitle').textContent = x?.group_name ? `🛒 ${x.group_name} Links` : '🛒 Shop Links';
+  $('notesBox').hidden = !x?.notes; $('notesTitle').textContent = x ? `${x.label || x.name} Notes` : 'Notes'; $('notesText').textContent = x?.notes || '';
   renderShop(x?.group_name);
 }
 function renderShop(onlyGroup) {
@@ -159,7 +160,7 @@ function adminList(box, table, formId, items) {
   $(box).replaceChildren(...items.map(x => row(x, table === 'firmware' ? savedFiles(x).replaceAll('\n', ' · ') : '', [
     el('button', 'Edit', { type: 'button', onclick: () => {
       const f = $(formId); f.reset();
-      for (const k of ['id', 'name', 'chip', 'version', 'description', 'url', 'address', 'image_url', 'label', 'boot_address', 'part_address', 'group_name', 'wiring_url'])
+      for (const k of ['id', 'name', 'chip', 'version', 'description', 'url', 'address', 'image_url', 'label', 'boot_address', 'part_address', 'group_name', 'wiring_url', 'notes'])
         if (f.elements[k]) f.elements[k].value = k.endsWith('address') ? '0x' + x[k].toString(16) : x[k] ?? '';
       if (table === 'firmware') $('saved').textContent = 'Naka-save na files (pumili lang kung papalitan):\n' + savedFiles(x);
       f.scrollIntoView();
