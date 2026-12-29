@@ -1,5 +1,5 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { ESPLoader, Transport } from 'https://cdn.jsdelivr.net/npm/esptool-js@0.5.7/bundle.js';
+import { ESPLoader, Transport } from 'https://cdn.jsdelivr.net/npm/esptool-js@0.7.1/bundle.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -119,7 +119,7 @@ $('go').onclick = async () => {
         if (!res.ok) throw new Error('Hindi ma-download ang firmware.');
         src = await res.blob();
       }
-      fileArray.push({ data: loader.ui8ToBstr(new Uint8Array(await src.arrayBuffer())), address: at });
+      fileArray.push({ data: new Uint8Array(await src.arrayBuffer()), address: at });
     }
     fileArray.sort((a, b) => a.address - b.address);
     if (fileArray.some((p, i) => i && fileArray[i - 1].address + fileArray[i - 1].data.length > p.address))
