@@ -28,6 +28,8 @@ function choose(x) {
   $('fwName').textContent = x ? `${x.name} ${x.version || ''}` : 'Wala pang firmware.';
   $('fwInfo').textContent = x?.size ? `${(x.size / 1048576).toFixed(2)} MB (${x.size.toLocaleString()} B)` : '';
   $('sha').textContent = x?.sha256 || '—';
+  $('parts').textContent = [x?.boot_url && `+ Bootloader @ 0x${x.boot_address.toString(16)}`, x?.part_url && `+ Partition @ 0x${x.part_address.toString(16)}`].filter(Boolean).join(' · ');
+  for (const b of $('fwBtns').children) b.classList.toggle('on', !custom && b.dataset.id === String(x?.id));
   if (!custom) $('addr').value = '0x' + (x?.address || 0).toString(16);
 }
 async function load() {
@@ -35,6 +37,10 @@ async function load() {
     sb.from('shop_links').select('*').order('id'), sb.from('site').select('*').single()]);
   if (f.error || s.error) return log('Hindi ma-load. I-check ang config.js at SQL.');
   applyDesign(site.data || {});
+  $('fwBtns').replaceChildren(...f.data.map(x => {
+    const b = el('button', x.label || `${x.chip} · ${x.name}`, { onclick: () => { setMode(false); choose(x); } });
+    b.dataset.id = x.id; return b;
+  }));
   choose(f.data.find(x => x.id === current?.id) || f.data[0]);
   $('fwList').replaceChildren(...f.data.map(x => row(x, `${x.chip} ${x.description || ''}`,
     [el('button', 'Select', { onclick: () => { setMode(false); choose(x); tab('flasher'); } }),
@@ -55,9 +61,8 @@ function tab(name) {
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => tab(b.dataset.tab));
 function setMode(c) {
   custom = c; $('custom').hidden = !c; $('adminBox').hidden = c; $('addr').readOnly = !c;
-  $('mCustom').classList.toggle('on', c); $('mAdmin').classList.toggle('on', !c); choose(current);
+  $('mCustom').classList.toggle('on', c); choose(current);
 }
-$('mAdmin').onclick = () => setMode(false);
 $('mCustom').onclick = () => setMode(true);
 
 async function pick() {
@@ -106,16 +111,22 @@ $('go').onclick = async () => {
     const loader = new ESPLoader({ transport, baudrate: 115200, terminal: { clean() {}, writeLine: log, write() {} } });
     await loader.main();
     if (loader.chip.CHIP_NAME !== chip) throw new Error(`Para sa ${chip} ito, pero ${loader.chip.CHIP_NAME} ang nakasaksak.`);
-    let blob = file;
-    if (!custom) {
-      const res = await fetch(fw.file_url);
-      if (!res.ok) throw new Error('Hindi ma-download ang firmware.');
-      blob = await res.blob();
+    const list = custom ? [[file, address]] : [[fw.boot_url, fw.boot_address], [fw.part_url, fw.part_address], [fw.file_url, address]].filter(p => p[0]);
+    const fileArray = [];
+    for (let [src, at] of list) {
+      if (typeof src === 'string') {
+        const res = await fetch(src);
+        if (!res.ok) throw new Error('Hindi ma-download ang firmware.');
+        src = await res.blob();
+      }
+      fileArray.push({ data: loader.ui8ToBstr(new Uint8Array(await src.arrayBuffer())), address: at });
     }
-    const data = loader.ui8ToBstr(new Uint8Array(await blob.arrayBuffer()));
-    await loader.writeFlash({ fileArray: [{ data, address }], flashSize: 'keep', flashMode: 'keep', flashFreq: 'keep',
+    fileArray.sort((a, b) => a.address - b.address);
+    if (fileArray.some((p, i) => i && fileArray[i - 1].address + fileArray[i - 1].data.length > p.address))
+      throw new Error('Nagpapatong ang mga file. I-check ang address (app: 0x10000).');
+    await loader.writeFlash({ fileArray, flashSize: 'keep', flashMode: 'keep', flashFreq: 'keep',
       eraseAll: $('erase').checked, compress: true,
-      reportProgress: (i, done, total) => { $('bar').value = done / total * 100; $('pct').textContent = Math.round(done / total * 100) + '%'; } });
+      reportProgress: (i, done, total) => { const n = (i + done / total) / fileArray.length * 100; $('bar').value = n; $('pct').textContent = Math.round(n) + '%'; } });
     await loader.after();
     log('Tapos na!'); record(true, 'Success');
   } catch (e) { log('Error: ' + e.message); record(false, e.message); }
@@ -126,8 +137,8 @@ function adminList(box, table, formId, items) {
   $(box).replaceChildren(...items.map(x => row(x, '', [
     el('button', 'Edit', { type: 'button', onclick: () => {
       const f = $(formId); f.reset();
-      for (const k of ['id', 'name', 'chip', 'version', 'description', 'url', 'address', 'image_url'])
-        if (f.elements[k]) f.elements[k].value = k === 'address' ? '0x' + x[k].toString(16) : x[k] ?? '';
+      for (const k of ['id', 'name', 'chip', 'version', 'description', 'url', 'address', 'image_url', 'label', 'boot_address', 'part_address'])
+        if (f.elements[k]) f.elements[k].value = k.endsWith('address') ? '0x' + x[k].toString(16) : x[k] ?? '';
       f.scrollIntoView();
     } }),
     el('button', 'Delete', { type: 'button', onclick: async event => {
@@ -158,6 +169,16 @@ function saver(formId, table) {
         v.address = Number(v.address);
         if (!Number.isInteger(v.address) || v.address < 0) throw new Error('Mali ang flash address.');
         if (!id && !file.size) throw new Error('Maglagay ng .bin file.');
+      }
+      for (const p of ['boot', 'part']) {
+        const part = v[p], drop = v[p + '_remove'];
+        delete v[p]; delete v[p + '_remove'];
+        if (p + '_address' in v) {
+          v[p + '_address'] = Number(v[p + '_address']);
+          if (!Number.isInteger(v[p + '_address']) || v[p + '_address'] < 0) throw new Error('Mali ang address.');
+        }
+        if (part?.size) v[p + '_url'] = await upload(part);
+        else if (drop) v[p + '_url'] = null;
       }
       if (file?.size) {
         const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
