@@ -22,7 +22,7 @@ function row(item, sub, actions) {
   return r;
 }
 
-let current, custom = false, port, reader, monitoring, busy = false;
+let current, site, shopData = [], custom = false, port, reader, monitoring, busy = false;
 function choose(x) {
   current = x;
   $('fwName').textContent = x ? `${x.name} ${x.version || ''}` : 'Wala pang firmware.';
@@ -31,12 +31,35 @@ function choose(x) {
   $('parts').textContent = [x?.boot_url && `+ Bootloader @ 0x${x.boot_address.toString(16)}`, x?.part_url && `+ Partition @ 0x${x.part_address.toString(16)}`].filter(Boolean).join(' · ');
   for (const b of $('fwBtns').children) b.classList.toggle('on', !custom && b.dataset.id === String(x?.id));
   if (!custom) $('addr').value = '0x' + (x?.address || 0).toString(16);
+  $('wiringTitle').textContent = x ? `${x.label || x.name} Wiring` : 'Wiring';
+  const w = x?.wiring_url || site?.wiring_url;
+  $('wiring').hidden = !w; if (w) $('wiring').src = w;
+  $('linksTitle').textContent = x?.group_name ? `🛒 ${x.group_name} Links` : '🛒 Shop Links';
+  renderShop(x?.group_name);
 }
+function renderShop(onlyGroup) {
+  const groups = [...new Map(shopData.map(x => [x.group_name, x.group_name])).keys()];
+  const show = onlyGroup && groups.includes(onlyGroup) ? [onlyGroup] : groups;
+  $('shopList').replaceChildren(...show.flatMap(g => [
+    ...(show.length > 1 ? [el('h3', g)] : []),
+    ...shopData.filter(x => x.group_name === g).map(x => {
+      const r = row(x, '', []);
+      r.querySelector('span').replaceWith(el('a', x.url, { href: /^https?:/i.test(x.url) ? x.url : '#', target: '_blank', rel: 'noopener' }));
+      return r;
+    })
+  ]));
+  if (!show.flatMap(g => shopData.filter(x => x.group_name === g)).length) $('shopList').textContent = 'Wala pang links.';
+  $('groups').replaceChildren(...groups.map(g => el('option', '', { value: g })));
+}
+$('openLinks').onclick = () => $('linksDialog').showModal();
+$('closeLinks').onclick = () => $('linksDialog').close();
 async function load() {
   const [f, s, site] = await Promise.all([sb.from('firmware').select('*').order('id', { ascending: false }),
     sb.from('shop_links').select('*').order('id'), sb.from('site').select('*').single()]);
   if (f.error || s.error) return log('Hindi ma-load. I-check ang config.js at SQL.');
-  applyDesign(site.data || {});
+  site = site.data || {};
+  applyDesign(site);
+  shopData = s.data;
   $('fwBtns').replaceChildren(...f.data.map(x => {
     const b = el('button', x.label || `${x.chip} · ${x.name}`, { onclick: () => { setMode(false); choose(x); } });
     b.dataset.id = x.id; return b;
@@ -45,16 +68,6 @@ async function load() {
   $('fwList').replaceChildren(...f.data.map(x => row(x, `${x.chip} ${x.description || ''}`,
     [el('button', 'Select', { onclick: () => { setMode(false); choose(x); tab('flasher'); } }),
       el('a', 'Download', { href: x.file_url + '?download' })])));
-  const groups = [...new Map(s.data.map(x => [x.group_name, x.group_name])).keys()];
-  $('shopList').replaceChildren(...groups.flatMap(g => [
-    el('h3', g),
-    ...s.data.filter(x => x.group_name === g).map(x => {
-      const r = row(x, '', []);
-      r.querySelector('span').replaceWith(el('a', x.url, { href: /^https?:/i.test(x.url) ? x.url : '#', target: '_blank', rel: 'noopener' }));
-      return r;
-    })
-  ]));
-  $('groups').replaceChildren(...groups.map(g => el('option', '', { value: g })));
   adminList('fwAdmin', 'firmware', 'fwForm', f.data);
   adminList('shopAdmin', 'shop_links', 'shopForm', s.data);
 }
@@ -144,7 +157,7 @@ function adminList(box, table, formId, items) {
   $(box).replaceChildren(...items.map(x => row(x, table === 'firmware' ? savedFiles(x).replaceAll('\n', ' · ') : '', [
     el('button', 'Edit', { type: 'button', onclick: () => {
       const f = $(formId); f.reset();
-      for (const k of ['id', 'name', 'chip', 'version', 'description', 'url', 'address', 'image_url', 'label', 'boot_address', 'part_address', 'group_name'])
+      for (const k of ['id', 'name', 'chip', 'version', 'description', 'url', 'address', 'image_url', 'label', 'boot_address', 'part_address', 'group_name', 'wiring_url'])
         if (f.elements[k]) f.elements[k].value = k.endsWith('address') ? '0x' + x[k].toString(16) : x[k] ?? '';
       if (table === 'firmware') $('saved').textContent = 'Naka-save na files (pumili lang kung papalitan):\n' + savedFiles(x);
       f.scrollIntoView();
@@ -169,8 +182,8 @@ function saver(formId, table) {
   $(formId).onsubmit = async e => {
     e.preventDefault();
     const form = e.target, v = Object.fromEntries(new FormData(form));
-    const { id, file, image } = v;
-    delete v.id; delete v.file; delete v.image; v.image_url ||= null;
+    const { id, file, image, wiring } = v;
+    delete v.id; delete v.file; delete v.image; delete v.wiring; v.image_url ||= null;
     try {
       say('Saving…');
       if ('address' in v) {
@@ -195,6 +208,11 @@ function saver(formId, table) {
         v.file_url = await upload(file);
       }
       if (image?.size) v.image_url = await upload(image);
+      if (table === 'firmware') {
+        if (wiring?.size) v.wiring_url = await upload(wiring);
+        else v.wiring_url ||= null;
+        v.group_name ||= null;
+      }
       const { error } = id ? await sb.from(table).update(v).eq('id', id) : await sb.from(table).insert(v);
       if (error) throw error;
       form.reset(); form.elements.id.value = ''; say('Saved'); load();
@@ -216,7 +234,7 @@ function applyDesign(site) {
   document.title = d.title; $('notice').hidden = !d.notice;
   for (const k of ['green', 'bg', 'card']) document.documentElement.style.setProperty('--' + k, d[k]);
   document.body.style.background = d.bg;
-  $('wiringBox').hidden = !d.wiringOn; $('shopList').hidden = !d.shopOn; $('consoleBox').hidden = !d.consoleOn;
+  $('wiringBox').hidden = !d.wiringOn; $('openLinks').hidden = !d.shopOn; $('consoleBox').hidden = !d.consoleOn;
   for (const id of ['logo', 'wiring']) { const u = site[id + '_url']; $(id).hidden = !u; if (u) $(id).src = u; }
   const f = $('siteForm').elements;
   for (const k in base) f[k].type === 'checkbox' ? f[k].checked = d[k] : f[k].value = d[k];
