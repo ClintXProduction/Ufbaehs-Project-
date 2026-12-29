@@ -45,11 +45,16 @@ async function load() {
   $('fwList').replaceChildren(...f.data.map(x => row(x, `${x.chip} ${x.description || ''}`,
     [el('button', 'Select', { onclick: () => { setMode(false); choose(x); tab('flasher'); } }),
       el('a', 'Download', { href: x.file_url + '?download' })])));
-  $('shopList').replaceChildren(...s.data.map(x => row(x, '', [])).map((r, i) => {
-    const url = s.data[i].url;
-    r.querySelector('span').replaceWith(el('a', url, { href: /^https?:/i.test(url) ? url : '#', target: '_blank', rel: 'noopener' }));
-    return r;
-  }));
+  const groups = [...new Map(s.data.map(x => [x.group_name, x.group_name])).keys()];
+  $('shopList').replaceChildren(...groups.flatMap(g => [
+    el('h3', g),
+    ...s.data.filter(x => x.group_name === g).map(x => {
+      const r = row(x, '', []);
+      r.querySelector('span').replaceWith(el('a', x.url, { href: /^https?:/i.test(x.url) ? x.url : '#', target: '_blank', rel: 'noopener' }));
+      return r;
+    })
+  ]));
+  $('groups').replaceChildren(...groups.map(g => el('option', '', { value: g })));
   adminList('fwAdmin', 'firmware', 'fwForm', f.data);
   adminList('shopAdmin', 'shop_links', 'shopForm', s.data);
 }
@@ -139,7 +144,7 @@ function adminList(box, table, formId, items) {
   $(box).replaceChildren(...items.map(x => row(x, table === 'firmware' ? savedFiles(x).replaceAll('\n', ' · ') : '', [
     el('button', 'Edit', { type: 'button', onclick: () => {
       const f = $(formId); f.reset();
-      for (const k of ['id', 'name', 'chip', 'version', 'description', 'url', 'address', 'image_url', 'label', 'boot_address', 'part_address'])
+      for (const k of ['id', 'name', 'chip', 'version', 'description', 'url', 'address', 'image_url', 'label', 'boot_address', 'part_address', 'group_name'])
         if (f.elements[k]) f.elements[k].value = k.endsWith('address') ? '0x' + x[k].toString(16) : x[k] ?? '';
       if (table === 'firmware') $('saved').textContent = 'Naka-save na files (pumili lang kung papalitan):\n' + savedFiles(x);
       f.scrollIntoView();
