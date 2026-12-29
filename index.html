@@ -2,10 +2,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>ESP Web Flasher</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css"></head><body>
-<nav><strong>Ufbaehs Project</strong><div><button class="on" data-tab="flasher">Flasher</button><button data-tab="vault">Firmware Vault</button></div><small>👥 <span id="visits">–</span></small></nav>
+<nav><strong id="siteName">Ufbaehs Project</strong><div><button class="on" data-tab="flasher">Flasher</button><button data-tab="vault">Firmware Vault</button><button data-tab="studio" id="studioTab" hidden>Admin Studio</button></div><small>👥 <span id="visits">–</span></small></nav>
 <main>
-<div class="brand"><img id="logo" alt="Logo" hidden><h1>BLACK PACKET</h1></div>
-<small>Single Merged Binary Web Serial Flasher for ESP32-C5</small>
+<div class="brand"><img id="logo" alt="Logo" hidden><h1 id="headline">BLACK PACKET</h1></div>
+<small id="subtitle">Single Merged Binary Web Serial Flasher for ESP32-C5</small><p id="notice" class="card note" hidden></p>
 <div id="flasher">
 <section class="card"><div class="bar"><button id="mAdmin" class="on">ESP32-C5</button><button id="mCustom">Custom Merge .BIN</button></div>
 <p class="bar"><small id="portState">No COM port connected</small><button id="pick">Select COM Port</button></p></section>
@@ -14,33 +14,29 @@
 <div class="two"><label>Flash Address<input id="addr" value="0x0" readonly></label><label>Baud Rate<input value="115,200 bps" readonly></label></div>
 <p><label><input id="erase" type="checkbox" checked> Erase full SPI flash before writing</label></p>
 <button id="go" class="go">Flash Single .BIN (Connect COM &amp; Auto-Flash)</button></section>
-<section class="card"><div class="bar"><span>Flash State: <b id="pct">0%</b></span><button id="mon">UART Monitor</button><button id="copy">Copy</button><button id="clear">Clear</button></div>
+<section class="card" id="consoleBox"><div class="bar"><span>Flash State: <b id="pct">0%</b></span><button id="mon">UART Monitor</button><button id="copy">Copy</button><button id="clear">Clear</button></div>
 <progress id="bar" max="100" value="0"></progress><pre id="log"></pre>
 <form id="send" class="bar"><input id="cmd" placeholder="Start UART Monitor to send commands" style="flex:1;width:auto"><button>Send</button></form></section>
-<section class="card"><h3>ESP32-C5 Bootloader Wiring</h3><p><img id="wiring" alt="Wiring diagram" hidden></p>
+<section class="card" id="wiringBox"><h3>ESP32-C5 Bootloader Wiring</h3><p><img id="wiring" alt="Wiring diagram" hidden></p>
 <div class="two"><small><b>USB D+ / D-</b><br>Serial ROM download</small><small><b>GPIO28 (BOOT)</b><br>LOW for UART download</small><small><b>EN (CHIP_PU)</b><br>Reset via RTS</small><small><b>3V3 / GND</b><br>Common ground, 3.3V logic</small></div>
-<div id="shopList"></div></section>
-<section class="card warn"><h3>DISCLAIMER</h3><small>This device is designed for educational purposes, cybersecurity research, and authorized penetration testing only.</small></section>
+</section><section id="shopList"></section>
+<section class="card warn"><h3>DISCLAIMER</h3><small id="disclaimer">This device is designed for educational purposes, cybersecurity research, and authorized penetration testing only.</small></section>
 </div>
-<div id="vault" hidden><div id="fwList"></div></div>
+<div id="vault" hidden><input id="search" type="search" placeholder="Search firmware…"><div id="fwList"></div></div>
+<div id="studio" class="studio" hidden>
+<section class="card"><h3>Admin Studio</h3><p class="subs"><button class="on" data-sub="bin">Edit .BIN Files</button><button data-sub="design">Edit Design</button><button data-sub="files">File Save</button><button data-sub="logs">Flash Logs</button><button data-sub="acct">🔑 Account</button><button id="logout">Sign Out</button></p></section>
+<div data-pane="bin"><form id="fwForm" class="card"><h3>Add / edit firmware</h3><input type="hidden" name="id"><input name="name" placeholder="Name" required><select name="chip"><option>ESP32-C5</option><option>ESP32</option><option>ESP32-S3</option><option>ESP32-C3</option><option>ESP8266</option></select><input name="version" placeholder="Version"><textarea name="description" placeholder="Description"></textarea><label>Flash address<input name="address" value="0x0"></label><label>Merged .bin<input name="file" type="file" accept=".bin"></label><label>Picture link<input name="image_url" type="url" pattern="https://.*" placeholder="https://…"></label><label>o mag-upload<input name="image" type="file" accept="image/*"></label><button>Save firmware</button> <button type="reset">Clear</button></form><div id="fwAdmin"></div></div>
+<div data-pane="design" hidden><form id="siteForm" class="card"><h3>Design &amp; Layout</h3>
+<label>Site title<input name="title"></label><label>Center title<input name="headline"></label><label>Subtitle<input name="subtitle"></label><label>Notice banner (blank = tago)<input name="notice"></label><label>Disclaimer<textarea name="disclaimer"></textarea></label>
+<div class="two"><label>Accent color<input name="green" type="color"></label><label>Background<input name="bg" type="color"></label><label>Card color<input name="card" type="color"></label><label>Default tab<select name="mode"><option value="admin">ESP32-C5</option><option value="custom">Custom Merge .BIN</option></select></label></div>
+<p><label><input type="checkbox" name="wiringOn"> Wiring</label> <label><input type="checkbox" name="shopOn"> Shop links</label> <label><input type="checkbox" name="consoleOn"> Console</label></p>
+<label>Logo link<input name="logo_url" type="url" pattern="https://.*" placeholder="https://…"></label><input name="logoFile" type="file" accept="image/*" aria-label="Logo file"><label>Wiring diagram link<input name="wiring_url" type="url" pattern="https://.*" placeholder="https://…"></label><input name="wiringFile" type="file" accept="image/*" aria-label="Wiring file">
+<button>Save design</button> <button type="button" id="defaults">Reset Defaults</button></form>
+<form id="shopForm" class="card"><h3>Add / edit shop link</h3><input type="hidden" name="id"><input name="name" placeholder="Name" required><input name="url" type="url" placeholder="Shop link" required><label>Picture link<input name="image_url" type="url" pattern="https://.*" placeholder="https://…"></label><label>o mag-upload<input name="image" type="file" accept="image/*"></label><button>Save link</button> <button type="reset">Clear</button></form><div id="shopAdmin"></div></div>
+<div data-pane="files" hidden><form id="fileForm" class="card"><h3>File Save</h3><input name="file" type="file" required><button>Upload</button></form><div id="fileList"></div></div>
+<div data-pane="logs" hidden><div id="logList"></div></div>
+<div data-pane="acct" hidden><form id="passForm" class="card"><h3>Change Username &amp; Password</h3><input name="current" type="password" placeholder="Current password" required><input name="user" placeholder="New username (blank = same)"><input name="password" type="password" minlength="8" placeholder="New password (blank = same)"><input name="confirm" type="password" placeholder="Confirm new password"><button>Save</button></form></div>
+<p id="msg" role="status"></p></div>
 </main>
-<dialog id="admin">
-<button id="close">Close</button>
-<form id="login"><h2>Admin login</h2><input name="user" placeholder="User" autocomplete="username" required>
-<input name="password" type="password" placeholder="Password" required><button>Log in</button></form>
-<section id="panel" hidden>
-<form id="fwForm"><h3>Add / edit firmware</h3><input type="hidden" name="id">
-<input name="name" placeholder="Name" required><select name="chip"><option>ESP32-C5</option><option>ESP32</option><option>ESP32-S3</option><option>ESP32-C3</option><option>ESP8266</option></select>
-<input name="version" placeholder="Version"><textarea name="description" placeholder="Description"></textarea>
-<label>Flash address<input name="address" value="0x0"></label>
-<label>Merged .bin<input name="file" type="file" accept=".bin"></label><label>Picture<input name="image" type="file" accept="image/*"></label>
-<button>Save firmware</button> <button type="reset">Clear</button></form><div id="fwAdmin"></div>
-<form id="shopForm"><h3>Add / edit shop link</h3><input type="hidden" name="id">
-<input name="name" placeholder="Name" required><input name="url" type="url" placeholder="https://…" required>
-<label>Picture<input name="image" type="file" accept="image/*"></label><button>Save link</button> <button type="reset">Clear</button></form><div id="shopAdmin"></div>
-<form id="siteForm"><h3>Pictures</h3><label>Logo<input name="logo_url" type="file" accept="image/*"></label><label>Wiring diagram<input name="wiring_url" type="file" accept="image/*"></label><button>Save pictures</button></form>
-<form id="passForm"><h3>Change password</h3><input name="password" type="password" minlength="8" placeholder="Bagong password" required><button>Change password</button></form>
-<button id="logout">Log out</button></section>
-<p id="msg" role="status"></p>
-</dialog>
+<dialog id="admin"><button id="close">Close</button><form id="login"><h3>Admin login</h3><input name="user" placeholder="User" autocomplete="username" required><input name="password" type="password" placeholder="Password" required><button class="go">Log in</button></form><p id="loginMsg" role="status"></p></dialog>
 <script type="module" src="app.js"></script></body></html>
