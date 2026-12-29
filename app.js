@@ -133,12 +133,15 @@ $('go').onclick = async () => {
   finally { await transport?.disconnect().catch(() => {}); busy = false; $('go').disabled = false; }
 };
 
+const fileName = u => u ? decodeURIComponent(u.split('/').pop()).replace(/^\d+-/, '') : 'wala';
+const savedFiles = x => `App: ${fileName(x.file_url)}\nBootloader: ${fileName(x.boot_url)}\nPartition: ${fileName(x.part_url)}`;
 function adminList(box, table, formId, items) {
-  $(box).replaceChildren(...items.map(x => row(x, '', [
+  $(box).replaceChildren(...items.map(x => row(x, table === 'firmware' ? savedFiles(x).replaceAll('\n', ' · ') : '', [
     el('button', 'Edit', { type: 'button', onclick: () => {
       const f = $(formId); f.reset();
       for (const k of ['id', 'name', 'chip', 'version', 'description', 'url', 'address', 'image_url', 'label', 'boot_address', 'part_address'])
         if (f.elements[k]) f.elements[k].value = k.endsWith('address') ? '0x' + x[k].toString(16) : x[k] ?? '';
+      if (table === 'firmware') $('saved').textContent = 'Naka-save na files (pumili lang kung papalitan):\n' + savedFiles(x);
       f.scrollIntoView();
     } }),
     el('button', 'Delete', { type: 'button', onclick: async event => {
@@ -192,7 +195,7 @@ function saver(formId, table) {
       form.reset(); form.elements.id.value = ''; say('Saved'); load();
     } catch (err) { say(err.message); }
   };
-  $(formId).onreset = () => $(formId).elements.id.value = '';
+  $(formId).onreset = () => { $(formId).elements.id.value = ''; if (table === 'firmware') $('saved').textContent = ''; };
 }
 saver('fwForm', 'firmware');
 saver('shopForm', 'shop_links');
