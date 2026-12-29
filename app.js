@@ -6,7 +6,7 @@ const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
 const out = t => { $('log').textContent += t; $('log').scrollTop = 1e9; };
 const log = t => out(`${new Date().toLocaleTimeString()} ${t}\n`);
-const say = t => $('msg').textContent = t;
+const say = t => { $('msg').textContent = t; $('loginMsg').textContent = t; };
 
 function el(tag, text, props) {
   const e = document.createElement(tag);
@@ -34,11 +34,11 @@ async function load() {
   const [f, s, site] = await Promise.all([sb.from('firmware').select('*').order('id', { ascending: false }),
     sb.from('shop_links').select('*').order('id'), sb.from('site').select('*').single()]);
   if (f.error || s.error) return log('Hindi ma-load. I-check ang config.js at SQL.');
-  for (const [id, url] of [['logo', site.data?.logo_url], ['wiring', site.data?.wiring_url]])
-    if (url) { $(id).src = url; $(id).hidden = false; }
+  applyDesign(site.data || {});
   choose(f.data.find(x => x.id === current?.id) || f.data[0]);
   $('fwList').replaceChildren(...f.data.map(x => row(x, `${x.chip} ${x.description || ''}`,
-    [el('button', 'Select', { onclick: () => { setMode(false); choose(x); tab('flasher'); } })])));
+    [el('button', 'Select', { onclick: () => { setMode(false); choose(x); tab('flasher'); } }),
+      el('a', 'Download', { href: x.file_url + '?download' })])));
   $('shopList').replaceChildren(...s.data.map(x => row(x, '', [])).map((r, i) => {
     const url = s.data[i].url;
     r.querySelector('span').replaceWith(el('a', url, { href: /^https?:/i.test(url) ? url : '#', target: '_blank', rel: 'noopener' }));
@@ -50,7 +50,7 @@ async function load() {
 
 function tab(name) {
   for (const b of document.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === name);
-  for (const id of ['flasher', 'vault']) $(id).hidden = id !== name;
+  for (const id of ['flasher', 'vault', 'studio']) $(id).hidden = id !== name;
 }
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => tab(b.dataset.tab));
 function setMode(c) {
@@ -117,8 +117,8 @@ $('go').onclick = async () => {
       eraseAll: $('erase').checked, compress: true,
       reportProgress: (i, done, total) => { $('bar').value = done / total * 100; $('pct').textContent = Math.round(done / total * 100) + '%'; } });
     await loader.after();
-    log('Tapos na!');
-  } catch (e) { log('Error: ' + e.message); }
+    log('Tapos na!'); record(true, 'Success');
+  } catch (e) { log('Error: ' + e.message); record(false, e.message); }
   finally { await transport?.disconnect().catch(() => {}); busy = false; $('go').disabled = false; }
 };
 
@@ -126,7 +126,7 @@ function adminList(box, table, formId, items) {
   $(box).replaceChildren(...items.map(x => row(x, '', [
     el('button', 'Edit', { type: 'button', onclick: () => {
       const f = $(formId); f.reset();
-      for (const k of ['id', 'name', 'chip', 'version', 'description', 'url', 'address'])
+      for (const k of ['id', 'name', 'chip', 'version', 'description', 'url', 'address', 'image_url'])
         if (f.elements[k]) f.elements[k].value = k === 'address' ? '0x' + x[k].toString(16) : x[k] ?? '';
       f.scrollIntoView();
     } }),
@@ -151,7 +151,7 @@ function saver(formId, table) {
     e.preventDefault();
     const form = e.target, v = Object.fromEntries(new FormData(form));
     const { id, file, image } = v;
-    delete v.id; delete v.file; delete v.image;
+    delete v.id; delete v.file; delete v.image; v.image_url ||= null;
     try {
       say('Saving…');
       if ('address' in v) {
@@ -176,43 +176,103 @@ function saver(formId, table) {
 saver('fwForm', 'firmware');
 saver('shopForm', 'shop_links');
 
-async function refreshAuth() {
-  const { data } = await sb.from('admins').select('user_id');
-  const ok = !!data?.length;
-  $('login').hidden = ok; $('panel').hidden = !ok;
-  return ok;
+const base = { title: 'Ufbaehs Project', headline: 'BLACK PACKET', subtitle: 'Single Merged Binary Web Serial Flasher for ESP32-C5',
+  notice: '', disclaimer: $('disclaimer').textContent, green: '#05c27c', bg: '#000000', card: '#0f172a', mode: 'admin', wiringOn: true, shopOn: true, consoleOn: true };
+let started = false;
+function applyDesign(site) {
+  const d = { ...base, ...site.design };
+  for (const [id, k] of [['siteName', 'title'], ['headline', 'headline'], ['subtitle', 'subtitle'], ['notice', 'notice'], ['disclaimer', 'disclaimer']]) $(id).textContent = d[k];
+  document.title = d.title; $('notice').hidden = !d.notice;
+  for (const k of ['green', 'bg', 'card']) document.documentElement.style.setProperty('--' + k, d[k]);
+  document.body.style.background = d.bg;
+  $('wiringBox').hidden = !d.wiringOn; $('shopList').hidden = !d.shopOn; $('consoleBox').hidden = !d.consoleOn;
+  for (const id of ['logo', 'wiring']) { const u = site[id + '_url']; $(id).hidden = !u; if (u) $(id).src = u; }
+  const f = $('siteForm').elements;
+  for (const k in base) f[k].type === 'checkbox' ? f[k].checked = d[k] : f[k].value = d[k];
+  f.logo_url.value = site.logo_url || ''; f.wiring_url.value = site.wiring_url || '';
+  if (!started) { started = true; if (d.mode === 'custom') setMode(true); }
 }
-// admins table: sariling row lang ang nababasa (tingnan setup.sql)
-addEventListener('keydown', e => {
-  if (e.shiftKey && e.key === 'F9') { e.preventDefault(); if (!$('admin').open) { $('admin').showModal(); refreshAuth(); } }
+const record = (ok, message) => sb.from('flash_logs').insert({ ok, message: message.slice(0, 290), name: (custom ? 'Custom .bin' : current?.name || '').slice(0, 190) }).then(() => {});
+async function saveSite(v) {
+  const { error } = await sb.from('site').update(v).eq('id', 1);
+  say(error ? error.message : 'Saved'); load();
+}
+$('siteForm').onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target.elements;
+  try {
+    const design = {};
+    for (const k in base) design[k] = f[k].type === 'checkbox' ? f[k].checked : f[k].value;
+    const v = { design };
+    for (const n of ['logo', 'wiring']) {
+      const file = f[n + 'File'].files[0];
+      v[n + '_url'] = file ? await upload(file) : f[n + '_url'].value || null;
+      f[n + 'File'].value = '';
+    }
+    await saveSite(v);
+  } catch (err) { say(err.message); }
+};
+$('defaults').onclick = () => saveSite({ design: {} });
+
+const bucket = () => sb.storage.from('files');
+async function loadFiles() {
+  const { data, error } = await bucket().list('saved');
+  if (error) return say(error.message);
+  $('fileList').replaceChildren(...data.map(x => {
+    const path = 'saved/' + x.name, url = bucket().getPublicUrl(path).data.publicUrl;
+    return row({ name: x.name }, '', [el('button', 'Copy link', { onclick: () => navigator.clipboard.writeText(url) }),
+      el('button', 'Delete', { onclick: async e => {
+        if (e.target.textContent === 'Delete') return e.target.textContent = 'Sure? Delete';
+        await bucket().remove([path]); loadFiles();
+      } })]);
+  }));
+}
+$('fileForm').onsubmit = async e => {
+  e.preventDefault();
+  const file = e.target.elements.file.files[0];
+  const { error } = await bucket().upload(`saved/${Date.now()}-${file.name.replace(/[^\w.-]/g, '_')}`, file);
+  say(error ? error.message : 'Uploaded'); e.target.reset(); loadFiles();
+};
+async function loadLogs() {
+  const { data, error } = await sb.from('flash_logs').select('*').order('id', { ascending: false }).limit(50);
+  if (error) return say(error.message);
+  $('logList').replaceChildren(...data.map(x => row({ name: `${x.ok ? '✅' : '❌'} ${x.name}` }, `${new Date(x.created_at).toLocaleString()} · ${x.message}`, [])));
+}
+document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => {
+  for (const x of document.querySelectorAll('[data-sub]')) x.classList.toggle('on', x === b);
+  for (const p of document.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== b.dataset.sub;
+  if (b.dataset.sub === 'files') loadFiles();
+  if (b.dataset.sub === 'logs') loadLogs();
+});
+$('search').oninput = e => { for (const r of $('fwList').children) r.hidden = !r.textContent.toLowerCase().includes(e.target.value.toLowerCase()); };
+
+async function isAdmin() { return !!(await sb.from('admins').select('user_id')).data?.length; }
+function openStudio() { $('studioTab').hidden = false; $('admin').close(); tab('studio'); }
+addEventListener('keydown', async e => {
+  if (!e.shiftKey || e.key !== 'F9') return;
+  e.preventDefault();
+  if (await isAdmin()) openStudio(); else if (!$('admin').open) $('admin').showModal();
 });
 $('close').onclick = () => $('admin').close();
+const toEmail = u => u.includes('@') ? u : u.trim().toLowerCase() + '@example.com';
 $('login').onsubmit = async e => {
   e.preventDefault();
   const { user, password } = Object.fromEntries(new FormData(e.target));
-  // Ang username ay ginagawang email para sa Supabase Auth
-  const email = user.includes('@') ? user : user.trim().toLowerCase() + '@example.com';
-  const { error } = await sb.auth.signInWithPassword({ email, password });
+  const { error } = await sb.auth.signInWithPassword({ email: toEmail(user), password });
   if (error) return say(error.message);
-  e.target.reset();
-  say(await refreshAuth() ? '' : 'Hindi admin ang account na ito.');
+  e.target.reset(); say('');
+  if (await isAdmin()) openStudio(); else say('Hindi admin ang account na ito. I-run ang v3.sql.');
 };
-$('logout').onclick = async () => { await sb.auth.signOut(); refreshAuth(); };
+$('logout').onclick = async () => { await sb.auth.signOut(); $('studioTab').hidden = true; tab('flasher'); };
 $('passForm').onsubmit = async e => {
   e.preventDefault();
-  const { error } = await sb.auth.updateUser({ password: e.target.elements.password.value });
-  say(error ? error.message : 'Napalitan na ang password.'); e.target.reset();
-};
-$('siteForm').onsubmit = async e => {
-  e.preventDefault();
-  try {
-    const v = {};
-    for (const [k, file] of new FormData(e.target)) if (file.size) v[k] = await upload(file);
-    if (!Object.keys(v).length) return say('Pumili ng picture.');
-    const { error } = await sb.from('site').update(v).eq('id', 1);
-    if (error) throw error;
-    e.target.reset(); say('Saved'); load();
-  } catch (err) { say(err.message); }
+  const { current: old, user, password, confirm } = Object.fromEntries(new FormData(e.target));
+  if (password !== confirm) return say('Hindi magkapareho ang bagong password.');
+  const { data } = await sb.auth.getUser();
+  let { error } = await sb.auth.signInWithPassword({ email: data.user.email, password: old });
+  if (!error && password) ({ error } = await sb.auth.updateUser({ password }));
+  if (!error && user) ({ error } = await sb.rpc('rename_admin', { new_user: user }));
+  say(error ? error.message : 'Saved'); if (!error) e.target.reset();
 };
 log('Web Serial ready @ 115200 baud.');
 load();
