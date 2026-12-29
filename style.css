@@ -21,3 +21,8 @@ pre{height:150px;overflow:auto;white-space:pre-wrap;background:var(--in);padding
 #shopList a,#sha{font-family:'JetBrains Mono',monospace;color:var(--green);font-size:12px}
 .warn h3{color:#ffd43b;font-size:18px}
 dialog{width:min(580px,94vw);background:var(--card);color:inherit;border:1px solid var(--line);border-radius:12px}dialog::backdrop{background:#000c}
+.studio{max-width:720px}.subs{display:flex;gap:6px;flex-wrap:wrap}
+.card{box-shadow:0 8px 30px #0006}.item{transition:border-color .2s}.item:hover{border-color:var(--green)}
+h1{animation:glow 3s ease-in-out infinite alternate}@keyframes glow{to{text-shadow:0 0 30px var(--green)}}
+@media(prefers-reduced-motion:reduce){h1{animation:none}}
+.note{border-color:var(--green)}#msg{position:sticky;bottom:8px;color:var(--cyan)}
