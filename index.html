@@ -2,10 +2,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>ESP Web Flasher</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css"></head><body>
-<nav><strong id="siteName">Ufbaehs Project</strong><div><button class="on" data-tab="flasher">Flasher</button><button data-tab="vault">Firmware Vault</button><button data-tab="studio" id="studioTab" hidden>Admin Studio</button></div><small>👥 <span id="visits">–</span></small></nav>
+<nav><strong id="siteName">Ufbaehs Project</strong><div><button class="on" data-tab="flasher">Flasher</button><button data-tab="vault">Firmware Vault</button><button data-tab="guide">Guide</button><button data-tab="studio" id="studioTab" hidden>Admin Studio</button></div><small>👥 <span id="visits">–</span></small></nav>
 <main>
 <div class="brand"><img id="logo" alt="Logo" hidden><h1 id="headline">BLACK PACKET</h1></div>
 <small id="subtitle">Single Merged Binary Web Serial Flasher for ESP32-C5</small><p id="notice" class="card note" hidden></p>
+<p class="bar"><small id="support"></small><button id="share">Share link</button><button id="saveLog">Download console log</button></p>
 <div id="flasher">
 <section class="card"><div class="bar"><button id="mAdmin" class="on">ESP32-C5</button><button id="mCustom">Custom Merge .BIN</button></div>
 <p class="bar"><small id="portState">No COM port connected</small><button id="pick">Select COM Port</button></p></section>
@@ -22,6 +23,7 @@
 </section><section id="shopList"></section>
 <section class="card warn"><h3>DISCLAIMER</h3><small id="disclaimer">This device is designed for educational purposes, cybersecurity research, and authorized penetration testing only.</small></section>
 </div>
+<div id="guide" hidden><section class="card"><h3>Paano mag-flash</h3><ol><li>Gumamit ng Chrome o Edge sa computer.</li><li>Isaksak ang board gamit ang USB data cable.</li><li>Pindutin ang Select COM Port.</li><li>Pindutin ang Flash at hintaying mag-100%.</li></ol></section><section class="card"><h3>Ayaw mag-connect?</h3><p>Hawakan ang BOOT, pindutin at bitawan ang RESET, bitawan ang BOOT, tapos subukan ulit. Isara rin ang ibang app na gumagamit ng COM port.</p></section></div>
 <div id="vault" hidden><input id="search" type="search" placeholder="Search firmware…"><div id="fwList"></div></div>
 <div id="studio" class="studio" hidden>
 <section class="card"><h3>Admin Studio</h3><p class="subs"><button class="on" data-sub="bin">Edit .BIN Files</button><button data-sub="design">Edit Design</button><button data-sub="files">File Save</button><button data-sub="logs">Flash Logs</button><button data-sub="acct">🔑 Account</button><button id="logout">Sign Out</button></p></section>
