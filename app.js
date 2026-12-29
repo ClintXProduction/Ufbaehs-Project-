@@ -54,10 +54,11 @@ function renderShop(onlyGroup) {
 $('openLinks').onclick = () => $('linksDialog').showModal();
 $('closeLinks').onclick = () => $('linksDialog').close();
 async function load() {
-  const [f, s, site] = await Promise.all([sb.from('firmware').select('*').order('id', { ascending: false }),
+ try {
+  const [f, s, siteRes] = await Promise.all([sb.from('firmware').select('*').order('id', { ascending: false }),
     sb.from('shop_links').select('*').order('id'), sb.from('site').select('*').single()]);
   if (f.error || s.error) return log('Hindi ma-load. I-check ang config.js at SQL.');
-  site = site.data || {};
+  site = siteRes.data || {};
   applyDesign(site);
   shopData = s.data;
   $('fwBtns').replaceChildren(...f.data.map(x => {
@@ -70,6 +71,7 @@ async function load() {
       el('a', 'Download', { href: x.file_url + '?download' })])));
   adminList('fwAdmin', 'firmware', 'fwForm', f.data);
   adminList('shopAdmin', 'shop_links', 'shopForm', s.data);
+ } catch (e) { log('Error: ' + e.message); }
 }
 
 function tab(name) {
