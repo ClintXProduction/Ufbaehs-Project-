@@ -95,3 +95,11 @@ nav button.on{position:relative}nav button.on::after{content:"";position:absolut
 #admin .go{background:linear-gradient(90deg,var(--green),var(--cyan));color:#02140d;font-weight:700;margin-top:10px;padding:13px}
 #admin #close{position:absolute;top:-14px;right:-14px;width:32px;height:32px;border-radius:50%;background:#0c1526;border:1px solid var(--line);padding:0}
 @media(prefers-reduced-motion:reduce){#admin>form::before{animation:none}}
+
+/* --- RGB border para sa "Web Designer" notice --- */
+#notice{position:relative;z-index:0;border:2px solid transparent;background-clip:padding-box;overflow:hidden}
+#notice::before{content:"";position:absolute;z-index:-1;inset:-3px;border-radius:inherit;
+  background:conic-gradient(from 0deg,#ff004c,#ff9500,#ffee00,#39ff14,#00e5ff,#7b2fff,#ff004c);
+  animation:rgbspin 3.5s linear infinite}
+@keyframes rgbspin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#notice::before{animation:none}}
