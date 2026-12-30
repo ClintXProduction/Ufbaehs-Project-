@@ -74,3 +74,24 @@ nav button.on{position:relative}nav button.on::after{content:"";position:absolut
 @keyframes fall{to{transform:translateY(100vh) rotate(360deg);opacity:0}}
 #statsGrid .item{flex-direction:column;align-items:flex-start;gap:2px}#statsGrid .item h3{color:var(--green)}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}.confetti{display:none}}
+
+/* --- glassy admin login --- */
+#admin{background:transparent;border:0;padding:0;box-shadow:none;overflow:visible}
+#admin::backdrop{background:radial-gradient(circle at 20% 20%,#0a3d3755,transparent 55%),
+  radial-gradient(circle at 80% 80%,#0d2a5055,transparent 55%),#000c}
+#admin>form{position:relative;background:linear-gradient(160deg,#16233de6,#0c1526e6);backdrop-filter:blur(16px) saturate(140%);
+  border:1px solid #3b756c66;border-radius:20px;padding:28px 26px 24px;box-shadow:0 24px 60px #000a,inset 0 1px 0 #ffffff14;
+  display:flex;flex-direction:column;gap:4px}
+#admin>form::before{content:"";position:absolute;inset:-40%;z-index:-1;border-radius:inherit;
+  background:conic-gradient(from 0deg,#05c27c33,transparent 30%,#38d6c433,transparent 60%,#05c27c33);
+  filter:blur(30px);animation:spin 8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#admin h3{font-size:1.4rem;background:linear-gradient(90deg,var(--cyan),var(--green));-webkit-background-clip:text;background-clip:text;color:transparent}
+#admin small{color:var(--mute);margin-bottom:10px}
+#admin .field{position:relative;display:flex;align-items:center;gap:10px;background:#0a101fcc;border:1px solid var(--line);
+  border-radius:10px;padding:0 4px;margin:6px 0;transition:border-color .2s}
+#admin .field:focus-within{border-color:var(--green)}
+#admin .field input{border:0;background:none;margin:0;padding:11px 6px}
+#admin .go{background:linear-gradient(90deg,var(--green),var(--cyan));color:#02140d;font-weight:700;margin-top:10px;padding:13px}
+#admin #close{position:absolute;top:-14px;right:-14px;width:32px;height:32px;border-radius:50%;background:#0c1526;border:1px solid var(--line);padding:0}
+@media(prefers-reduced-motion:reduce){#admin>form::before{animation:none}}
