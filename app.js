@@ -6,7 +6,24 @@ const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
 const out = t => { $('log').textContent += t; $('log').scrollTop = 1e9; };
 const log = t => out(`${new Date().toLocaleTimeString()} ${t}\n`);
-const say = t => { $('msg').textContent = t; $('loginMsg').textContent = t; };
+const say = t => { $('msg').textContent = t; $('loginMsg').textContent = t; if (t) toast(t); };
+function toast(msg) {
+  const t = el('div', msg, { className: 'toast' });
+  $('toastBox').append(t);
+  requestAnimationFrame(() => t.classList.add('show'));
+  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2600);
+}
+function confetti() {
+  const bits = ['🎉', '✨', '🟢', '⚡', '🔧'];
+  for (let i = 0; i < 24; i++) {
+    const s = el('span', bits[i % bits.length], { className: 'confetti' });
+    s.style.left = Math.random() * 100 + 'vw';
+    s.style.animationDelay = Math.random() * .4 + 's';
+    s.style.fontSize = (14 + Math.random() * 14) + 'px';
+    document.body.append(s);
+    setTimeout(() => s.remove(), 2200);
+  }
+}
 
 function el(tag, text, props) {
   const e = document.createElement(tag);
@@ -22,7 +39,7 @@ function row(item, sub, actions) {
   return r;
 }
 
-let current, site, shopData = [], custom = false, port, reader, monitoring, busy = false;
+let current, site, shopData = [], fCache = [], sCache = [], custom = false, port, reader, monitoring, busy = false;
 function choose(x) {
   current = x;
   $('fwName').textContent = x ? `${x.name} ${x.version || ''}` : 'Wala pang firmware.';
@@ -61,13 +78,14 @@ async function load() {
   if (f.error || s.error) return log('Hindi ma-load. I-check ang config.js at SQL.');
   site = siteRes.data || {};
   applyDesign(site);
-  shopData = s.data;
-  $('fwBtns').replaceChildren(...f.data.map(x => {
+  shopData = s.data; fCache = f.data; sCache = s.data;
+  const pub = f.data.filter(x => x.published !== false);
+  $('fwBtns').replaceChildren(...pub.map(x => {
     const b = el('button', x.label || `${x.chip} · ${x.name}`, { onclick: () => { setMode(false); choose(x); } });
     b.dataset.id = x.id; return b;
   }));
-  choose(f.data.find(x => x.id === current?.id) || f.data[0]);
-  $('fwList').replaceChildren(...f.data.map(x => row(x, `${x.chip} ${x.description || ''}`,
+  choose(pub.find(x => x.id === current?.id) || pub[0]);
+  $('fwList').replaceChildren(...pub.map(x => row(x, `${x.chip} ${x.description || ''}`,
     [el('button', 'Select', { onclick: () => { setMode(false); choose(x); tab('flasher'); } }),
       el('a', 'Download', { href: x.file_url + '?download' })])));
   adminList('fwAdmin', 'firmware', 'fwForm', f.data);
@@ -78,6 +96,7 @@ async function load() {
 function tab(name) {
   for (const b of document.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === name);
   for (const id of ['flasher', 'vault', 'guide', 'studio']) $(id).hidden = id !== name;
+  $(name).querySelectorAll('.card').forEach(c => { c.style.animation = 'none'; void c.offsetHeight; c.style.animation = ''; });
 }
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => tab(b.dataset.tab));
 function setMode(c) {
@@ -115,6 +134,7 @@ $('send').onsubmit = async e => {
   await w.write(new TextEncoder().encode($('cmd').value + '\r\n')); w.releaseLock(); $('cmd').value = '';
 };
 $('copy').onclick = () => navigator.clipboard.writeText($('log').textContent);
+$('copySha').onclick = () => { if ($('sha').textContent !== '—') { navigator.clipboard.writeText($('sha').textContent); toast('Na-copy ang SHA-256'); } };
 $('clear').onclick = () => $('log').textContent = '';
 
 $('go').onclick = async () => {
@@ -155,7 +175,7 @@ $('go').onclick = async () => {
       eraseAll: $('erase').checked, compress: true,
       reportProgress: (i, done, total) => { const n = (i + done / total) / fileArray.length * 100; $('bar').value = n; $('pct').textContent = Math.round(n) + '%'; } });
     await loader.after();
-    log('Tapos na!'); record(true, 'Success');
+    log('Tapos na!'); record(true, 'Success'); confetti(); toast('✅ Tapos na ang pag-flash!');
   } catch (e) { log('Error: ' + e.message); record(false, e.message); }
   finally { await transport?.disconnect().catch(() => {}); busy = false; $('go').disabled = false; }
 };
@@ -167,9 +187,15 @@ function adminList(box, table, formId, items) {
     el('button', 'Edit', { type: 'button', onclick: () => {
       const f = $(formId); f.reset();
       for (const k of ['id', 'name', 'chip', 'version', 'description', 'url', 'address', 'image_url', 'label', 'boot_address', 'part_address', 'group_name', 'wiring_url', 'notes', 'platform'])
-        if (f.elements[k]) f.elements[k].value = k.endsWith('address') ? '0x' + x[k].toString(16) : x[k] ?? '';
+        if (f.elements[k]) { if (f.elements[k].type === 'checkbox') f.elements[k].checked = x[k] !== false; else f.elements[k].value = k.endsWith('address') ? '0x' + x[k].toString(16) : x[k] ?? ''; }
       if (table === 'firmware') $('saved').textContent = 'Naka-save na files (pumili lang kung papalitan):\n' + savedFiles(x);
       f.scrollIntoView();
+    } }),
+el('button', 'Duplicate', { type: 'button', onclick: async () => {
+      const copy = { ...x }; delete copy.id;
+      if ('name' in copy) copy.name += ' (copy)';
+      const { error } = await sb.from(table).insert(copy);
+      say(error ? error.message : 'Duplicated'); load();
     } }),
     el('button', 'Delete', { type: 'button', onclick: async event => {
       const b = event.target;
@@ -193,6 +219,7 @@ function saver(formId, table) {
     const form = e.target, v = Object.fromEntries(new FormData(form));
     const { id, file, image, wiring } = v;
     delete v.id; delete v.file; delete v.image; delete v.wiring; v.image_url ||= null;
+    if (table === 'firmware') v.published = form.elements.published.checked;
     try {
       say('Saving…');
       if ('address' in v) {
@@ -301,7 +328,22 @@ document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => {
   for (const p of document.querySelectorAll('[data-pane]')) p.hidden = p.dataset.pane !== b.dataset.sub;
   if (b.dataset.sub === 'files') loadFiles();
   if (b.dataset.sub === 'logs') loadLogs();
+  if (b.dataset.sub === 'dash') loadDash();
 });
+async function loadDash() {
+  const [a, b] = await Promise.all([
+    sb.from('flash_logs').select('*', { count: 'exact', head: true }),
+    sb.from('flash_logs').select('*', { count: 'exact', head: true }).eq('ok', true)
+  ]);
+  const stats = [['Firmware', fCache.length], ['Published', fCache.filter(x => x.published !== false).length],
+    ['Shop links', sCache.length], ['Flash attempts', a.count || 0], ['Successful flashes', b.count || 0],
+    ['Visitors', $('visits').textContent]];
+  $('statsGrid').replaceChildren(...stats.map(([label, val]) => {
+    const d = el('div', '', { className: 'item' });
+    d.append(el('small', label), el('h3', String(val)));
+    return d;
+  }));
+}
 $('search').oninput = e => { for (const r of $('fwList').children) r.hidden = !r.textContent.toLowerCase().includes(e.target.value.toLowerCase()); };
 
 async function isAdmin() { return !!(await sb.from('admins').select('user_id')).data?.length; }
