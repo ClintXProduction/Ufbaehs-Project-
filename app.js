@@ -119,6 +119,12 @@ $('clear').onclick = () => $('log').textContent = '';
 
 $('go').onclick = async () => {
   if (busy) return;
+  if (!custom && current?.platform === 'ameba') {
+    log('Ito ay Ameba/BW16 (RTL8720) firmware. Ibang protocol ang ginagamit nito, hindi esptool, kaya hindi ito dapat i-flash dito para hindi mag-bootloop.');
+    log('Buksan ang opisyal na Realtek Ameba Web Flash Tool, i-download muna ang .bin gamit ang Download button sa Firmware Vault, tapos i-upload doon.');
+    window.open('https://aiot.realmcu.com/en/resource/web_flash_tool.html', '_blank', 'noopener');
+    return record(false, 'Ameba/BW16: idinirekta sa opisyal na tool');
+  }
   busy = true; $('go').disabled = true; $('bar').value = 0; $('pct').textContent = '0%';
   let transport;
   try {
@@ -160,7 +166,7 @@ function adminList(box, table, formId, items) {
   $(box).replaceChildren(...items.map(x => row(x, table === 'firmware' ? savedFiles(x).replaceAll('\n', ' · ') : '', [
     el('button', 'Edit', { type: 'button', onclick: () => {
       const f = $(formId); f.reset();
-      for (const k of ['id', 'name', 'chip', 'version', 'description', 'url', 'address', 'image_url', 'label', 'boot_address', 'part_address', 'group_name', 'wiring_url', 'notes'])
+      for (const k of ['id', 'name', 'chip', 'version', 'description', 'url', 'address', 'image_url', 'label', 'boot_address', 'part_address', 'group_name', 'wiring_url', 'notes', 'platform'])
         if (f.elements[k]) f.elements[k].value = k.endsWith('address') ? '0x' + x[k].toString(16) : x[k] ?? '';
       if (table === 'firmware') $('saved').textContent = 'Naka-save na files (pumili lang kung papalitan):\n' + savedFiles(x);
       f.scrollIntoView();
