@@ -27,11 +27,14 @@
 <section class="card" id="notesBox" hidden><h3 id="notesTitle">Notes</h3><p id="notesText" style="white-space:pre-line"></p></section>
 <section class="card warn"><h3>DISCLAIMER</h3><small id="disclaimer">This device is designed for educational purposes, cybersecurity research, and authorized penetration testing only.</small></section>
 </div></div>
-<div id="guide" hidden><section class="card"><h3>Paano mag-flash</h3><ol><li>Gumamit ng Chrome o Edge sa computer.</li><li>Isaksak ang board gamit ang USB data cable.</li><li>Pindutin ang Select COM Port.</li><li>Pindutin ang Flash at hintaying mag-100%.</li></ol></section><section class="card"><h3>Ayaw mag-connect?</h3><p>Hawakan ang BOOT, pindutin at bitawan ang RESET, bitawan ang BOOT, tapos subukan ulit. Isara rin ang ibang app na gumagamit ng COM port.</p></section>
+<div id="guide" hidden><section class="card"><h3 id="guideTitle1">Paano mag-flash</h3><div id="guideSteps" style="white-space:pre-line">1. Gumamit ng Chrome o Edge sa computer.
+2. Isaksak ang board gamit ang USB data cable.
+3. Pindutin ang Select COM Port.
+4. Pindutin ang Flash at hintaying mag-100%.</div></section><section class="card"><h3 id="guideTitle2">Ayaw mag-connect?</h3><p id="guideTrouble" style="white-space:pre-line">Hawakan ang BOOT, pindutin at bitawan ang RESET, bitawan ang BOOT, tapos subukan ulit. Isara rin ang ibang app na gumagamit ng COM port.</p></section>
 <p id="devCredit" class="card note">👨‍💻 Web Designer: CLTX4</p></div>
 <div id="vault" hidden><input id="search" type="search" placeholder="Search firmware…"><div id="fwList"></div></div>
 <div id="studio" class="studio" hidden>
-<section class="card"><h3>Admin Studio</h3><p class="subs"><button class="on" data-sub="dash">Dashboard</button><button data-sub="bin">Edit .BIN Files</button><button data-sub="design">Edit Design</button><button data-sub="files">File Save</button><button data-sub="logs">Flash Logs</button><button data-sub="acct">🔑 Account</button><button id="logout">Sign Out</button></p></section>
+<section class="card"><h3>Admin Studio</h3><p class="subs"><button class="on" data-sub="dash">Dashboard</button><button data-sub="bin">Edit .BIN Files</button><button data-sub="design">Edit Design</button><button data-sub="files">File Save</button><button data-sub="logs">Flash Logs</button><button data-sub="acct">🔑 Account</button><button data-sub="master" id="masterTabBtn" hidden>👑 Master</button><button id="logout">Sign Out</button></p></section>
 <div data-pane="dash"><div class="card"><h3>Overview</h3><div class="two" id="statsGrid"></div></div></div>
 <div data-pane="bin"><form id="fwForm" class="card"><h3>Add / edit firmware</h3><p id="saved"></p><input type="hidden" name="id"><input name="name" placeholder="Name" required><select name="chip"><option>ESP32-C5</option><option>ESP32</option><option>ESP32-S3</option><option>ESP32-C3</option><option>ESP8266</option><option>BW16 (RTL8720DN)</option></select><label>Flashing method<select name="platform"><option value="esp32">ESP32 family (Web Serial dito mismo)</option><option value="ameba">Ameba / BW16 / RTL8720 (gagamit ng opisyal na Realtek tool)</option></select></label><input name="label" placeholder="Button text (hal. ESP32-C5)"><input name="version" placeholder="Version"><textarea name="description" placeholder="Description"></textarea><label>App address (0x10000 kung may bootloader)<input name="address" value="0x0"></label><label>App o Merged .bin<input name="file" type="file" accept=".bin"></label>
 <label>Bootloader .bin<input name="boot" type="file" accept=".bin"></label><div class="two"><label>Bootloader address<input name="boot_address" value="0x2000"></label><label><input type="checkbox" name="boot_remove"> Alisin ang bootloader</label></div>
@@ -45,6 +48,16 @@
 <form id="shopForm" class="card"><h3>Add / edit shop link</h3><input type="hidden" name="id"><input name="group_name" placeholder="Product group (hal. Black Packet, Bluetooth Jammer)" required list="groups"><datalist id="groups"></datalist><input name="name" placeholder="Part name" required><input name="url" type="url" placeholder="Shop link" required><label>Picture link<input name="image_url" type="url" pattern="https://.*" placeholder="https://…"></label><label>o mag-upload<input name="image" type="file" accept="image/*"></label><button>Save link</button> <button type="reset">Clear</button></form><div id="shopAdmin"></div></div>
 <div data-pane="files" hidden><form id="fileForm" class="card"><h3>File Save</h3><input name="file" type="file" required><button>Upload</button></form><div id="fileList"></div></div>
 <div data-pane="logs" hidden><div id="logList"></div></div>
+<div data-pane="master" hidden>
+<form id="masterForm" class="card"><h3>👑 Master: I-edit ang Guide Page</h3>
+<label>Title 1<input name="guideTitle1" placeholder="Paano mag-flash"></label>
+<label>Steps (isang linya bawat hakbang)<textarea name="guideSteps" rows="5" placeholder="1. Gumamit ng Chrome...&#10;2. Isaksak ang board..."></textarea></label>
+<label>Title 2<input name="guideTitle2" placeholder="Ayaw mag-connect?"></label>
+<label>Troubleshooting text<textarea name="guideTrouble" rows="4"></textarea></label>
+<button>Save Guide Page</button></form>
+<form id="hideAllForm" class="card"><h3>👑 Master: Master Switch</h3>
+<label><input type="checkbox" name="hideAllFirmware"> Itago AGAD ang lahat ng firmware sa publiko (override, hindi binubura)</label>
+<button>Save Switch</button></form></div>
 <div data-pane="acct" hidden><form id="passForm" class="card"><h3>Change Username &amp; Password</h3><input name="current" type="password" placeholder="Current password" required><input name="user" placeholder="New username (blank = same)"><input name="password" type="password" minlength="8" placeholder="New password (blank = same)"><input name="confirm" type="password" placeholder="Confirm new password"><button>Save</button></form></div>
 <p id="msg" role="status"></p></div>
 </main>
