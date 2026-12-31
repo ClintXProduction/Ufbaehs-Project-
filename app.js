@@ -79,12 +79,14 @@ async function load() {
   site = siteRes.data || {};
   applyDesign(site);
   shopData = s.data; fCache = f.data; sCache = s.data;
-  const pub = f.data.filter(x => x.published !== false);
+  const hideAll = site.design?.hideAllFirmware;
+  const pub = hideAll ? [] : f.data.filter(x => x.published !== false);
   $('fwBtns').replaceChildren(...pub.map(x => {
     const b = el('button', x.label || `${x.chip} · ${x.name}`, { onclick: () => { setMode(false); choose(x); } });
     b.dataset.id = x.id; return b;
   }));
   choose(pub.find(x => x.id === current?.id) || pub[0]);
+  if (hideAll) $('fwName').textContent = 'Pansamantalang naka-off ang mga firmware.';
   $('fwList').replaceChildren(...pub.map(x => row(x, `${x.chip} ${x.description || ''}`,
     [el('button', 'Select', { onclick: () => { setMode(false); choose(x); tab('flasher'); } }),
       el('a', 'Download', { href: x.file_url + '?download' })])));
@@ -261,9 +263,16 @@ saver('shopForm', 'shop_links');
 
 const base = { title: 'Ufbaehs Project', headline: 'BLACK PACKET', subtitle: 'Single Merged Binary Web Serial Flasher for ESP32-C5',
   notice: '', disclaimer: $('disclaimer').textContent, green: '#05c27c', bg: '#000000', card: '#0f172a', mode: 'admin', wiringOn: true, shopOn: true, consoleOn: true };
+const guideBase = { guideTitle1: $('guideTitle1').textContent, guideSteps: $('guideSteps').textContent.trim(),
+  guideTitle2: $('guideTitle2').textContent, guideTrouble: $('guideTrouble').textContent.trim(), hideAllFirmware: false };
 let started = false;
 function applyDesign(site) {
   const d = { ...base, ...site.design };
+  const g = { ...guideBase, ...site.design };
+  for (const [id, k] of [['guideTitle1', 'guideTitle1'], ['guideSteps', 'guideSteps'], ['guideTitle2', 'guideTitle2'], ['guideTrouble', 'guideTrouble']]) $(id).textContent = g[k];
+  const mf = $('masterForm').elements;
+  for (const k of ['guideTitle1', 'guideSteps', 'guideTitle2', 'guideTrouble']) mf[k].value = g[k];
+  $('hideAllForm').elements.hideAllFirmware.checked = g.hideAllFirmware;
   for (const [id, k] of [['siteName', 'title'], ['headline', 'headline'], ['subtitle', 'subtitle'], ['notice', 'notice'], ['disclaimer', 'disclaimer']]) $(id).textContent = d[k];
   $('headline').setAttribute('aria-label', d.headline);
   $('headline').replaceChildren(...[...d.headline].map((c, i) => el('span', c, { ariaHidden: 'true', style: `animation-delay:${i * 0.09}s` })));
@@ -298,6 +307,18 @@ $('siteForm').onsubmit = async e => {
   } catch (err) { say(err.message); }
 };
 $('defaults').onclick = () => saveSite({ design: {} });
+$('masterForm').onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target.elements;
+  const design = { ...(site.design || {}) };
+  for (const k of ['guideTitle1', 'guideSteps', 'guideTitle2', 'guideTrouble']) design[k] = f[k].value;
+  await saveSite({ design });
+};
+$('hideAllForm').onsubmit = async e => {
+  e.preventDefault();
+  const design = { ...(site.design || {}), hideAllFirmware: e.target.elements.hideAllFirmware.checked };
+  await saveSite({ design });
+};
 
 const bucket = () => sb.storage.from('files');
 async function loadFiles() {
@@ -346,8 +367,16 @@ async function loadDash() {
 }
 $('search').oninput = e => { for (const r of $('fwList').children) r.hidden = !r.textContent.toLowerCase().includes(e.target.value.toLowerCase()); };
 
-async function isAdmin() { return !!(await sb.from('admins').select('user_id')).data?.length; }
-function openStudio() { $('studioTab').hidden = false; $('admin').close(); tab('studio'); }
+let myRole = 'admin';
+async function isAdmin() {
+  const { data } = await sb.from('admins').select('role');
+  myRole = data?.[0]?.role || 'admin';
+  return !!data?.length;
+}
+function openStudio() {
+  $('studioTab').hidden = false; $('masterTabBtn').hidden = myRole !== 'master';
+  $('admin').close(); tab('studio');
+}
 addEventListener('keydown', async e => {
   if (!e.shiftKey || e.key !== 'F9') return;
   e.preventDefault();
@@ -363,7 +392,7 @@ $('login').onsubmit = async e => {
   e.target.reset(); say('');
   if (await isAdmin()) openStudio(); else say('Hindi admin ang account na ito. I-run ang v3.sql.');
 };
-$('logout').onclick = async () => { await sb.auth.signOut(); $('studioTab').hidden = true; tab('flasher'); };
+$('logout').onclick = async () => { await sb.auth.signOut(); $('studioTab').hidden = true; $('masterTabBtn').hidden = true; myRole = 'admin'; tab('flasher'); };
 $('passForm').onsubmit = async e => {
   e.preventDefault();
   const { current: old, user, password, confirm } = Object.fromEntries(new FormData(e.target));
