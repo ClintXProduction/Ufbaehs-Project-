@@ -265,6 +265,51 @@ const base = { title: 'Ufbaehs Project', headline: 'BLACK PACKET', subtitle: 'Si
   notice: '', disclaimer: $('disclaimer').textContent, green: '#05c27c', bg: '#000000', card: '#0f172a', mode: 'admin', wiringOn: true, shopOn: true, consoleOn: true };
 const guideBase = { guideTitle1: $('guideTitle1').textContent, guideSteps: $('guideSteps').textContent.trim(),
   guideTitle2: $('guideTitle2').textContent, guideTrouble: $('guideTrouble').textContent.trim(), hideAllFirmware: false };
+
+// --- Master: lahat ng ibang text sa site (nav, buttons, pin labels, atbp.) ---
+const textFields = [
+  ['navFlasher', '[data-tab="flasher"]', 'text', 'Tab: Flasher'],
+  ['navVault', '[data-tab="vault"]', 'text', 'Tab: Firmware Vault'],
+  ['navGuide', '[data-tab="guide"]', 'text', 'Tab: Guide'],
+  ['shareBtn', '#share', 'text', 'Button: Share link'],
+  ['saveLogBtn', '#saveLog', 'text', 'Button: Download console log'],
+  ['customBtn', '#mCustom', 'text', 'Button: Custom Merge .BIN'],
+  ['comDefault', '#portState', 'text', 'Default: No COM port connected'],
+  ['pickBtn', '#pick', 'text', 'Button: Select COM Port'],
+  ['fwHeading', '#fwHeading', 'text', 'Heading: Firmware (.bin)'],
+  ['eraseLabel', '#eraseLabelText', 'text', 'Label: Erase full SPI flash'],
+  ['goBtn', '#go', 'text', 'Button: Flash Single .BIN'],
+  ['flashStateLabel', '#flashStateLabel', 'text', 'Label: Flash State:'],
+  ['monBtn', '#mon', 'text', 'Button: UART Monitor'],
+  ['copyBtn', '#copy', 'text', 'Button: Copy (console)'],
+  ['clearBtn', '#clear', 'text', 'Button: Clear (console)'],
+  ['cmdPlaceholder', '#cmd', 'placeholder', 'Placeholder: UART command box'],
+  ['sendBtn', '#sendBtn', 'text', 'Button: Send (UART)'],
+  ['shopLinksBtn', '#openLinks', 'text', 'Button: Shop Links'],
+  ['pinT1', '#pinT1', 'text', 'Wiring pin 1 title'], ['pinD1', '#pinD1', 'text', 'Wiring pin 1 desc'],
+  ['pinT2', '#pinT2', 'text', 'Wiring pin 2 title'], ['pinD2', '#pinD2', 'text', 'Wiring pin 2 desc'],
+  ['pinT3', '#pinT3', 'text', 'Wiring pin 3 title'], ['pinD3', '#pinD3', 'text', 'Wiring pin 3 desc'],
+  ['pinT4', '#pinT4', 'text', 'Wiring pin 4 title'], ['pinD4', '#pinD4', 'text', 'Wiring pin 4 desc'],
+  ['disclaimerTitle', '#disclaimerTitle', 'text', 'Heading: DISCLAIMER'],
+  ['devCreditText', '#devCredit', 'text', 'Dev credit (Guide page)'],
+];
+const textsBase = {};
+for (const [key, sel, prop] of textFields) { const n = document.querySelector(sel); textsBase[key] = prop === 'placeholder' ? n.placeholder : n.textContent; }
+function applyTexts(texts) {
+  const t = { ...textsBase, ...texts };
+  for (const [key, sel, prop] of textFields) {
+    const n = document.querySelector(sel);
+    if (prop === 'placeholder') n.placeholder = t[key]; else n.textContent = t[key];
+  }
+}
+function buildTextsForm() {
+  $('textsGrid').replaceChildren(...textFields.map(([key, , , label]) => {
+    const l = el('label', label);
+    l.append(el('input', '', { name: key }));
+    return l;
+  }));
+}
+buildTextsForm();
 let started = false;
 function applyDesign(site) {
   const d = { ...base, ...site.design };
@@ -273,6 +318,10 @@ function applyDesign(site) {
   const mf = $('masterForm').elements;
   for (const k of ['guideTitle1', 'guideSteps', 'guideTitle2', 'guideTrouble']) mf[k].value = g[k];
   $('hideAllForm').elements.hideAllFirmware.checked = g.hideAllFirmware;
+  applyTexts(site.design?.texts);
+  const tf = $('textsForm').elements;
+  const t = { ...textsBase, ...site.design?.texts };
+  for (const [key] of textFields) tf[key].value = t[key];
   for (const [id, k] of [['siteName', 'title'], ['headline', 'headline'], ['subtitle', 'subtitle'], ['notice', 'notice'], ['disclaimer', 'disclaimer']]) $(id).textContent = d[k];
   $('headline').setAttribute('aria-label', d.headline);
   $('headline').replaceChildren(...[...d.headline].map((c, i) => el('span', c, { ariaHidden: 'true', style: `animation-delay:${i * 0.09}s` })));
@@ -313,6 +362,12 @@ $('masterForm').onsubmit = async e => {
   const design = { ...(site.design || {}) };
   for (const k of ['guideTitle1', 'guideSteps', 'guideTitle2', 'guideTrouble']) design[k] = f[k].value;
   await saveSite({ design });
+};
+$('textsForm').onsubmit = async e => {
+  e.preventDefault();
+  const texts = {};
+  for (const [key] of textFields) texts[key] = e.target.elements[key].value;
+  await saveSite({ design: { ...(site.design || {}), texts } });
 };
 $('hideAllForm').onsubmit = async e => {
   e.preventDefault();
