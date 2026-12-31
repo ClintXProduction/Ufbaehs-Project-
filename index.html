@@ -12,20 +12,20 @@
 <div id="flasher"><div>
 <section class="card"><div class="bar"><span id="fwBtns" class="bar"></span><button id="mCustom">Custom Merge .BIN</button></div>
 <p class="bar"><small id="portState">No COM port connected</small><button id="pick">Select COM Port</button></p></section>
-<section class="card"><h3>Firmware (.bin)</h3><div id="adminBox"><p><strong id="fwName">Loading…</strong><small id="fwInfo"></small><small id="parts"></small><small>SHA-256</small><span id="sha"></span> <button id="copySha" type="button">Copy SHA</button></p></div>
+<section class="card"><h3 id="fwHeading">Firmware (.bin)</h3><div id="adminBox"><p><strong id="fwName">Loading…</strong><small id="fwInfo"></small><small id="parts"></small><small>SHA-256</small><span id="sha"></span> <button id="copySha" type="button">Copy SHA</button></p></div>
 <input id="custom" type="file" accept=".bin" aria-label="Custom merged bin" hidden>
 <div class="two"><label>Flash Address<input id="addr" value="0x0" readonly></label><label>Baud Rate<input value="115,200 bps" readonly></label></div>
-<p><label><input id="erase" type="checkbox" checked> Erase full SPI flash before writing</label></p>
+<p><label><input id="erase" type="checkbox" checked> <span id="eraseLabelText">Erase full SPI flash before writing</span></label></p>
 <button id="go" class="go">Flash Single .BIN (Connect COM &amp; Auto-Flash)</button></section>
-<section class="card" id="consoleBox"><div class="bar"><span>Flash State: <b id="pct">0%</b></span><button id="mon">UART Monitor</button><button id="copy">Copy</button><button id="clear">Clear</button></div>
+<section class="card" id="consoleBox"><div class="bar"><span><span id="flashStateLabel">Flash State:</span> <b id="pct">0%</b></span><button id="mon">UART Monitor</button><button id="copy">Copy</button><button id="clear">Clear</button></div>
 <progress id="bar" max="100" value="0"></progress><pre id="log"></pre>
-<form id="send" class="bar"><input id="cmd" placeholder="Start UART Monitor to send commands" style="flex:1;width:auto"><button>Send</button></form></section>
+<form id="send" class="bar"><input id="cmd" placeholder="Start UART Monitor to send commands" style="flex:1;width:auto"><button id="sendBtn">Send</button></form></section>
 </div><div>
 <section class="card" id="wiringBox"><div class="bar"><h3 id="wiringTitle">ESP32-C5 Bootloader Wiring</h3><button id="openLinks">🛒 Shop Links</button></div><p><img id="wiring" alt="Wiring diagram" hidden></p>
-<div class="two"><small><b>USB D+ / D-</b><br>Serial ROM download</small><small><b>GPIO28 (BOOT)</b><br>LOW for UART download</small><small><b>EN (CHIP_PU)</b><br>Reset via RTS</small><small><b>3V3 / GND</b><br>Common ground, 3.3V logic</small></div>
+<div class="two"><small><b id="pinT1">USB D+ / D-</b><br><span id="pinD1">Serial ROM download</span></small><small><b id="pinT2">GPIO28 (BOOT)</b><br><span id="pinD2">LOW for UART download</span></small><small><b id="pinT3">EN (CHIP_PU)</b><br><span id="pinD3">Reset via RTS</span></small><small><b id="pinT4">3V3 / GND</b><br><span id="pinD4">Common ground, 3.3V logic</span></small></div>
 </section>
 <section class="card" id="notesBox" hidden><h3 id="notesTitle">Notes</h3><p id="notesText" style="white-space:pre-line"></p></section>
-<section class="card warn"><h3>DISCLAIMER</h3><small id="disclaimer">This device is designed for educational purposes, cybersecurity research, and authorized penetration testing only.</small></section>
+<section class="card warn"><h3 id="disclaimerTitle">DISCLAIMER</h3><small id="disclaimer">This device is designed for educational purposes, cybersecurity research, and authorized penetration testing only.</small></section>
 </div></div>
 <div id="guide" hidden><section class="card"><h3 id="guideTitle1">Paano mag-flash</h3><div id="guideSteps" style="white-space:pre-line">1. Gumamit ng Chrome o Edge sa computer.
 2. Isaksak ang board gamit ang USB data cable.
@@ -55,6 +55,7 @@
 <label>Title 2<input name="guideTitle2" placeholder="Ayaw mag-connect?"></label>
 <label>Troubleshooting text<textarea name="guideTrouble" rows="4"></textarea></label>
 <button>Save Guide Page</button></form>
+<form id="textsForm" class="card"><h3>👑 Master: Lahat ng Text sa Site</h3><p><small>I-edit ang kahit anong label, button text, o pin description.</small></p><div id="textsGrid"></div><button>I-save lahat ng text</button></form>
 <form id="hideAllForm" class="card"><h3>👑 Master: Master Switch</h3>
 <label><input type="checkbox" name="hideAllFirmware"> Itago AGAD ang lahat ng firmware sa publiko (override, hindi binubura)</label>
 <button>Save Switch</button></form></div>
