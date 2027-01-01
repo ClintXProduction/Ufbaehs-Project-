@@ -1,11 +1,11 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>ESP Web Flasher</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Ufbaehs Flasher</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css"></head><body>
 <nav><strong id="siteName">Ufbaehs Project</strong><div><button class="on" data-tab="flasher">Flasher</button><button data-tab="vault">Firmware Vault</button><button data-tab="guide">Guide</button><button data-tab="pcb">PCB Shop</button><button data-tab="studio" id="studioTab" hidden>Admin Studio</button></div><small>👥 <span id="visits">–</span></small></nav>
 <div id="toastBox"></div>
 <main>
-<div class="brand"><img id="logo" alt="Logo" hidden><h1 id="headline">BLACK PACKET</h1></div>
+<div class="brand"><img id="logo" alt="Logo" hidden><h1 id="headline">Loading...</h1></div>
 <small id="subtitle">Single Merged Binary Web Serial Flasher for ESP32-C5</small>
 <p id="notice" class="card note" hidden></p>
 <p class="bar"><small id="support"></small><button id="share">Share link</button><button id="saveLog">Download console log</button></p>
@@ -64,6 +64,7 @@
 <div data-pane="acct" hidden><form id="passForm" class="card"><h3>Change Username &amp; Password</h3><input name="current" type="password" placeholder="Current password" required><input name="user" placeholder="New username (blank = same)"><input name="password" type="password" minlength="8" placeholder="New password (blank = same)"><input name="confirm" type="password" placeholder="Confirm new password"><button>Save</button></form></div>
 <p id="msg" role="status"></p></div>
 </main>
+<dialog id="lightbox"><img id="lightboxImg" alt="Larger view"></dialog>
 <dialog id="linksDialog"><button id="closeLinks">Close</button><h3 id="linksTitle">Shop Links</h3><div id="shopList"></div></dialog>
 <dialog id="admin"><button id="close">Close</button>
 <form id="login"><h3>Admin Login</h3><small>Ipasok ang iyong admin account</small>
