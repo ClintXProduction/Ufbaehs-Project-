@@ -109,3 +109,10 @@ nav button.on{position:relative}nav button.on::after{content:"";position:absolut
 @keyframes rgbMove{to{background-position:0 0,300% 0}}
 @keyframes rgbGlow{0%,100%{box-shadow:0 0 18px -2px #ff2d55aa}33%{box-shadow:0 0 18px -2px #34ff6baa}66%{box-shadow:0 0 18px -2px #00e5ffaa}}
 @media(prefers-reduced-motion:reduce){#notice,#devCredit{animation:none}}
+
+/* --- image lightbox --- */
+.item img,#wiring{cursor:zoom-in;transition:filter .15s ease}
+.item img:hover,#wiring:hover{filter:brightness(1.15)}
+#lightbox{background:transparent;border:0;padding:0;max-width:94vw;max-height:94vh;box-shadow:none}
+#lightbox::backdrop{background:#000d}
+#lightbox img{display:block;max-width:94vw;max-height:94vh;object-fit:contain;border-radius:10px;cursor:zoom-out}
