@@ -125,5 +125,126 @@ const act={
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act[b.dataset.a](b.dataset.v)});
 $('logo').onclick=()=>{if(!me)return say('Mag-log in muna.');if(me.role==='admin'){view='admin';render()}};
 sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')setTimeout(()=>say('Ilagay ang bagong password sa ibaba, tapos Change password.'),500)});
+// ===== 30 EXTRA FEATURES =====
+const get=k=>{try{return localStorage.getItem(k)}catch{return null}}, put=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+document.head.insertAdjacentHTML('beforeend','<style>.light{color-scheme:light;--bg:#f4f8f6;--card:#fff;--line:#cfdfd7;--text:#12241b;--dim:#557065}.bar{height:10px;background:var(--go);border-radius:5px;margin:3px 0 8px}details{margin:8px 0}</style>');
+const root=document.documentElement; root.classList.toggle('light',get('theme')==='light');
+const btn=(a,t,v='')=>`<button class="alt" data-a="${a}" data-v="${v}">${t}</button>`;
+const box=(t,h)=>`<div class="box"><h3>${t}</h3>${h}</div>`;
+function file(name,text,type='text/plain'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+const csv=rows=>rows.map(r=>r.map(s=>'"'+String(s??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"').join(',')).join('\n');
+const changed=()=>$('note').dispatchEvent(new Event('input'));
+const daysLeft=d=>Math.ceil((new Date(d)-new Date())/864e5);
+
+const oldRender=render;
+render=async function(){await oldRender();
+ if($('pw'))$('pw').insertAdjacentHTML('afterend',btn('eye','👁 Show/Hide'));
+ $('app').insertAdjacentHTML('beforeend',`<div>${btn('theme','🌓 Dark/Light')}${btn('share','🔗 Share')}<small id="net">${navigator.onLine?'🟢 Online':'🔴 Offline'}</small></div>`);
+};
+const oldClient=client;
+client=async function(){await oldClient();if($('tools'))return;
+ const left=me.plan_until?Math.max(0,daysLeft(me.plan_until)):0;
+ const rows=Object.values(PLANS).map(p=>`<tr><td>${p.n}</td><td>${money(p.usd)}</td><td>${money(p.usd*12)}</td></tr>`).join('');
+ $('note').closest('.box').insertAdjacentHTML('beforeend',`<div id="tools"><small id="count"></small><br>${btn('ncopy','Copy')}${btn('ndown','Download')}${btn('nstamp','Add date')}${btn('nclear','Clear')}${btn('font','A+/A−')}
+  <label><small>Import .txt</small><input type="file" id="up" accept=".txt"></label><input id="q" placeholder="Hanapin sa notes"><small id="hits"></small></div>`);
+ $('app').insertAdjacentHTML('beforeend',
+  (plan(me)>1?box('Subscription',`${left} araw na lang<div class="bar" style="width:${Math.min(100,left/31*100)}%"></div>${btn('ics','📅 Add due date sa calendar')}`):'')
+  +box('Account',`Member since ${date(me.created_at)}<br>${btn('receipt','🧾 Download receipt')}${btn('contact','✉️ Contact admin')}`)
+  +box('Compare plans',`<div class="scroll"><table><tr><th>Plan</th><th>Monthly</th><th>Yearly</th></tr>${rows}</table></div>`)
+  +box('FAQ','<details><summary>Paano magbayad?</summary>Pumili ng plan, GCash o PayPal, tapos ipadala ang transaction ID.</details><details><summary>Kailan ma-a-activate?</summary>Pagka-approve ng admin.</details><details><summary>Nabubura ba ang data?</summary>Sa Free plan lang, kada 2 buwan.</details>'));
+ const note=$('note'), count=()=>$('count').textContent=`${(note.value.match(/\S+/g)||[]).length} words · ${note.value.length} characters`;
+ note.style.fontSize=get('font')||'16px'; note.addEventListener('input',count); count();
+ $('q').oninput=e=>{const t=e.target.value.toLowerCase();$('hits').textContent=t?(note.value.toLowerCase().split(t).length-1)+' match':''};
+ $('up').onchange=async e=>{const f=e.target.files[0];if(!f||f.size>100000)return say('Max 100 KB');note.value+=(note.value?'\n':'')+await f.text();changed()};
+};
+const oldAdmin=admin;
+admin=async function(){await oldAdmin();
+ const ok=pays.filter(x=>x.status==='approved'), sum=a=>a.reduce((s,x)=>s+ +x.amount,0);
+ const month=new Date();month.setDate(1);month.setHours(0,0,0,0);
+ const list=a=>a.map(u=>`<div>${esc(u.email)} · ${date(u.plan_until)} <a style="color:var(--go)" href="mailto:${encodeURIComponent(u.email)}?subject=${encodeURIComponent('Payment reminder')}&body=${encodeURIComponent('Hi! Paalala sa monthly fee mo. Due date: '+date(u.plan_until))}">Remind</a></div>`).join('')||'<small>Wala.</small>';
+ const subs=users.filter(u=>u.plan>1&&u.plan_until);
+ $('app').insertAdjacentHTML('beforeend',
+  box('Earnings',`Total: <b>${money(sum(ok))}</b><br>GCash: ${money(sum(ok.filter(x=>x.method==='GCash')))}<br>PayPal: ${money(sum(ok.filter(x=>x.method==='PayPal')))}<br>Bagong signups ngayong buwan: ${users.filter(u=>new Date(u.created_at)>=month).length}`)
+  +box('Plan distribution',[1,2,3].map(n=>{const c=users.filter(u=>plan(u)===n).length;return `Plan ${n}: ${c}<div class="bar" style="width:${users.length?c/users.length*100:0}%"></div>`}).join(''))
+  +box('Due soon (5 araw)',list(subs.filter(u=>{const d=daysLeft(u.plan_until);return d>0&&d<=5})))
+  +box('Overdue',list(subs.filter(u=>daysLeft(u.plan_until)<=0)))
+  +box('Admin tools',`<select id="fp"><option value="">Lahat ng plan</option><option value="1">Plan 1</option><option value="2">Plan 2</option><option value="3">Plan 3</option></select>${btn('paycsv','Export payments')}${btn('emails','Copy all emails')}${btn('reload','🔄 Refresh')}`));
+ $('fp').onchange=e=>document.querySelectorAll('tr.u').forEach(r=>r.hidden=!!e.target.value&&r.querySelector('select').value!==e.target.value);
+};
+Object.assign(act,{
+ theme(){put('theme',root.classList.toggle('light')?'light':'dark')},
+ eye(){$('pw').type=$('pw').type==='password'?'text':'password'},
+ async share(){if(navigator.share)await navigator.share({url:location.origin});else act.copy(location.origin)},
+ ncopy(){act.copy($('note').value)},
+ ndown(){file('notes.txt',$('note').value)},
+ nstamp(){$('note').value+='\n['+new Date().toLocaleString()+'] ';changed()},
+ nclear(){if(confirm('Burahin ang notes?')){$('note').value='';changed()}},
+ font(){const s=$('note').style.fontSize==='20px'?'16px':'20px';$('note').style.fontSize=s;put('font',s)},
+ ics(){const d=new Date(me.plan_until).toISOString().slice(0,10).replace(/-/g,'');file('due.ics',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//site//due//EN','BEGIN:VEVENT','UID:due-'+d,'DTSTAMP:'+d+'T000000Z','DTSTART;VALUE=DATE:'+d,'SUMMARY:Monthly fee due','END:VEVENT','END:VCALENDAR'].join('\r\n'),'text/calendar')},
+ async receipt(){const r=(await run(sb.from('payments').select().eq('user_id',me.id).eq('status','approved').order('id',{ascending:false}).limit(1)))[0];if(!r)return say('Wala pang approved na bayad');file('receipt-'+r.id+'.txt',`RECEIPT #${r.id}\nClient: ${me.email}\nPlan ${r.plan}\nAmount: $${r.amount}\nMethod: ${r.method}\nReference: ${r.ref}\nDate submitted: ${date(r.created_at)}`)},
+ contact(){location.href='mailto:'+cfg.paypal},
+ paycsv(){file('payments.csv',csv([['email','plan','usd','method','ref','status','date'],...pays.map(x=>[x.profiles?.email,x.plan,x.amount,x.method,x.ref,x.status,x.created_at])]),'text/csv')},
+ emails(){act.copy(users.map(u=>u.email).join(', '))},
+ reload(){render()}
+});
+addEventListener('online',()=>{if($('net'))$('net').textContent='🟢 Online'});
+addEventListener('offline',()=>{if($('net'))$('net').textContent='🔴 Offline'});
+// ===== 20 MORE FEATURES =====
+const client2=client;
+client=async function(){await client2();if($('more'))return;
+ const mine=await run(sb.from('payments').select().eq('user_id',me.id).order('id',{ascending:false}));
+ const news=await run(sb.from('announcements').select().order('id',{ascending:false}));
+ if($('more'))return;
+ $('app').insertAdjacentHTML('beforeend','<div id="more">'
+ +box('To-do list <small>(sa device na ito)</small>','<input id="todo" placeholder="Bagong task">'+btn('tadd','Add')+'<div id="todos"></div>')
+ +box('Tools',btn('read','🔊 Basahin ang notes')+btn('stop','⏹ Stop')+btn('print','🖨 Print')+btn('gen','🔑 Generate password')+btn('top','⬆ Taas')+'<p id="out"></p>')
+ +box('Budget','<input id="mo" type="number" min="1" placeholder="Ilang buwan?"><small id="bud"></small>')
+ +box('Payments',btn('myhist','Export history')+'<input id="pf" placeholder="Search payment">')
+ +box('Lahat ng announcements',news.map(a=>`<p>${date(a.created_at)}: ${esc(a.body)}</p>`).join('')||'<small>Wala pa.</small>')+'</div>');
+ todos();
+ $('mo').oninput=e=>$('bud').textContent=[2,3].map(n=>`Plan ${n}: ${money(PLANS[n].usd*Math.max(0,+e.target.value))}`).join(' · ');
+ $('pf').oninput=e=>{const t=e.target.value.toLowerCase();[...document.querySelectorAll('h3')].find(h=>h.textContent==='Payment history').parentElement.querySelectorAll('tr').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(t))};
+ $('np').insertAdjacentHTML('afterend','<small id="str"></small>');
+ $('np').oninput=e=>{const v=e.target.value,n=[v.length>=12,/[A-Z]/.test(v),/\d/.test(v),/\W/.test(v)].filter(Boolean).length;$('str').textContent='Lakas: '+['Mahina','Mahina','Puwede na','Maayos','Malakas'][n]};
+ act.myhist=()=>file('my-payments.csv',csv([['date','plan','usd','method','ref','status'],...mine.map(x=>[x.created_at,x.plan,x.amount,x.method,x.ref,x.status])]),'text/csv');
+};
+const tkey=()=>'todos:'+me.id, tl=()=>{try{return JSON.parse(get(tkey()))||[]}catch{return[]}};
+function todos(){$('todos').innerHTML=tl().map((t,i)=>`<div>${btn('tdone',t.d?'✅':'⬜',i)}${esc(t.t)} ${btn('tdel','✕',i)}</div>`).join('')}
+const tsave=l=>{put(tkey(),JSON.stringify(l));todos()};
+
+const admin2=admin;
+admin=async function(){await admin2();
+ const news=await run(sb.from('announcements').select().order('id',{ascending:false}));
+ const ok=pays.filter(x=>x.status==='approved'), by={}, top={}, refs={};
+ ok.forEach(x=>{const m=x.created_at.slice(0,7);by[m]=(by[m]||0)+ +x.amount;const e=x.profiles?.email;top[e]=(top[e]||0)+ +x.amount});
+ pays.filter(x=>x.status!=='rejected').forEach(x=>{const k=x.ref.trim().toLowerCase();refs[k]=(refs[k]||0)+1});
+ const max=Math.max(1,...Object.values(by)), dup=Object.keys(refs).filter(k=>refs[k]>1);
+ const subs=users.filter(u=>plan(u)>1);
+ $('app').insertAdjacentHTML('beforeend',
+ box('⚠️ Duplicate reference numbers',dup.map(esc).join('<br>')||'<small>Wala.</small>')
+ +box('Kita kada buwan',Object.entries(by).sort().slice(-6).map(([m,v])=>`${m}: ${money(v)}<div class="bar" style="width:${v/max*100}%"></div>`).join('')||'<small>Wala pa.</small>')
+ +box('Top 5 payers',Object.entries(top).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([e,v])=>`<div>${esc(e)}: ${money(v)}</div>`).join('')||'<small>Wala pa.</small>')
+ +box('Yearly projection',money(subs.reduce((s,u)=>s+PLANS[plan(u)].usd*12,0)))
+ +box('Lahat ng payments',`<input id="sr" placeholder="Search email, ref, status"><div class="scroll"><table>${pays.map(x=>`<tr class="pr"><td>${esc(x.profiles?.email)}</td><td>${esc(x.ref)}</td><td>${money(x.amount)}</td><td>${esc(x.status)}</td></tr>`).join('')}</table></div>`)
+ +box('Manage subscribers',subs.map(u=>`<div>${esc(u.email)} ${btn('extend','+1 buwan',u.id)}${btn('free','Gawing Free',u.id)}</div>`).join('')||'<small>Wala pa.</small>')
+ +box('Announcements',btn('tpl','Reminder template','Paalala: bayaran ang monthly fee bago ang due date.')+btn('tpl','Maintenance template','May maintenance ang site. Salamat sa pasensya.')+news.map(a=>`<div>${esc(a.body)} ${btn('adel','Delete',a.id)}</div>`).join(''))
+ +box('Reports',btn('backup','💾 Backup JSON')+btn('print','🖨 Print report')));
+ $('sr').oninput=e=>document.querySelectorAll('tr.pr').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
+};
+Object.assign(act,{
+ tadd(){const t=$('todo').value.trim();if(t){tsave([...tl(),{t,d:false}]);$('todo').value=''}},
+ tdone(i){const l=tl();l[i].d=!l[i].d;tsave(l)},
+ tdel(i){const l=tl();l.splice(i,1);tsave(l)},
+ read(){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance($('note').value))},
+ stop(){speechSynthesis.cancel()},
+ print(){window.print()},
+ gen(){const c='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%';$('out').textContent=[...crypto.getRandomValues(new Uint32Array(16))].map(n=>c[n%c.length]).join('')},
+ top(){scrollTo({top:0,behavior:'smooth'})},
+ async extend(v){const u=users.find(x=>x.id===v);if(!confirm('Dagdagan ng 1 buwan si '+u.email+'?'))return;const d=new Date(Math.max(new Date(u.plan_until||0),new Date()));d.setMonth(d.getMonth()+1);await run(sb.from('profiles').update({plan_until:d}).eq('id',v));render()},
+ async free(v){if(!confirm('Gawing Free ang client?'))return;await run(sb.from('profiles').update({plan:1,plan_until:null}).eq('id',v));render()},
+ tpl(v){$('ann').value=v;$('ann').scrollIntoView()},
+ async adel(v){if(!confirm('Burahin ang announcement?'))return;await run(sb.from('announcements').delete().eq('id',v));render()},
+ backup(){file('backup.json',JSON.stringify({users,pays},null,1),'application/json')}
+});
 render();
 </script></body></html>
