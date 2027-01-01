@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Supabase Authentication</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0f1a17;--card:#17261f;--line:#2c4438;--text:#e8f3ec;--dim:#93ab9f;--go:#3ecf8e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:20px 16px 60px}h1{font-size:1.9rem;line-height:1.15}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.grid .box{margin:0}
+.on{border:2px solid var(--go)}
+input,textarea,select{width:100%;padding:10px;margin:5px 0;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}
+button{padding:9px 14px;margin:4px 4px 4px 0;border:0;border-radius:8px;background:var(--go);color:#06150e;font-weight:600;cursor:pointer}
+button.alt{background:transparent;color:var(--text);border:1px solid var(--line)}
+.price{font-size:1.7rem;font-weight:700;cursor:pointer;background:none;color:var(--go);padding:0}
+small{color:var(--dim)}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.9rem}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+#logo{position:fixed;right:8px;bottom:8px;width:16px;height:16px;padding:0;opacity:.18;background:var(--go);clip-path:polygon(55% 0,0 62%,45% 62%,45% 100%,100% 38%,55% 38%)}
+#msg{position:fixed;top:10px;left:10px;right:10px;max-width:420px;margin:auto;background:var(--go);color:#06150e;padding:10px;border-radius:8px}
+[hidden]{display:none!important}
+</style></head><body>
+<div id="msg" hidden></div>
+<main id="app">Loading…</main>
+<button id="logo" aria-label="Admin"></button>
+<script>
+// ===== ILAGAY ANG SAYO (Supabase > Project Settings > API) =====
+const URL_ = 'https://prdhdkncbrsekvufwfom.supabase.co';
+const KEY = 'sb_publishable_O0qnPuvNgjwJePYbqalthw_hbf7l35A';   // anon/publishable key LANG. Huwag ang service_role!
+const sb = supabase.createClient(URL_, KEY);
+const PLANS = {
+ 1:{n:'Plan 1 – Free',usd:0,b:['Resettable every 2 months']},
+ 2:{n:'Plan 2',usd:4,b:['Non-resettable','Auto-saved on cloud','2–15 GB Cloud RAM']},
+ 3:{n:'Plan 3',usd:8,b:['Non-resettable','Auto-saved on cloud','15–64 GB Cloud RAM','64–128 GB Cloud Storage','Added security guidelines','Connected to Claude / Copilot / Gemini']}};
+let me=null, cfg={php_rate:61.5,gcash:'09661821176',paypal:'bracenoclint@gmail.com'}, peso=false, view='client';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const money=u=>peso?'₱'+Math.round(u*cfg.php_rate).toLocaleString():'$'+u;
+const date=d=>d?new Date(d).toLocaleDateString():'—';
+const plan=p=>p.plan_until&&new Date(p.plan_until)<new Date()?1:p.plan;
+function say(t){$('msg').textContent=t;$('msg').hidden=false;setTimeout(()=>$('msg').hidden=true,3500)}
+async function run(q){const{data,error}=await q;if(error){say(error.message);throw error}return data}
+function cards(){return '<div class="grid">'+Object.entries(PLANS).map(([k,p])=>{
+ const cur=me&&plan(me)==k;
+ return `<div class="box ${cur?'on':''}"><h3>${p.n}</h3><button class="price" data-a="peso" title="Palitan ang currency">${money(p.usd)} <small>/ month</small></button>
+ <ul>${p.b.map(x=>`<li>${x}</li>`).join('')}</ul>${me&&k>1?`<button data-a="buy" data-v="${k}">${cur?'Renew':'Piliin'}</button>`:''}${cur?'<small>Selected plan mo</small>':''}</div>`}).join('')+'</div>'}
+const head='<h1>Supabase Authentication</h1><small>I-click ang presyo para lumipat sa dollar o peso.</small>';
+
+async function render(){
+ const{data:{session}}=await sb.auth.getSession();
+ const s=(await sb.from('settings').select().single()).data; if(s)cfg=s;
+ if(!session){me=null;$('app').innerHTML=head+`<div class="box"><h3>Client login</h3>
+  <input id="nm" placeholder="Pangalan (para sa sign up)"><input id="em" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Password (6+ characters)">
+  <button data-a="login">Log in</button><button class="alt" data-a="signup">Sign up</button><button class="alt" data-a="forgot">Forgot password</button></div>`+cards();return}
+ me=await run(sb.from('profiles').select().eq('id',session.user.id).single());
+ if(me.suspended){$('app').innerHTML=head+'<div class="box">Suspended ang account mo. Kontakin ang admin.</div><button data-a="out">Log out</button>';return}
+ view==='admin'&&me.role==='admin'?await admin():await client();
+}
+function tracker(pays){
+ const paid=me.plan>1&&me.plan_until, days=paid?Math.ceil((new Date(me.plan_until)-new Date())/864e5):0;
+ const wait=pays.some(x=>x.status==='pending'), total=pays.filter(x=>x.status==='approved').reduce((a,x)=>a+ +x.amount,0);
+ const st=wait?'⏳ Hinihintay ang approval':!paid?'Free plan, walang bayarin':days<=0?'🔴 Overdue':days<=5?'🟡 Malapit na ang due':'🟢 Bayad';
+ return `<div class="box"><h3>Monthly fee tracker</h3><b>${st}</b><br>Monthly fee: ${money(paid?PLANS[me.plan].usd:0)}<br>Next due: ${paid?date(me.plan_until)+(days>0?` (${days} araw pa)`:''):'—'}<br>Total na nabayad: ${money(total)}${paid?`<br><button data-a="buy" data-v="${me.plan}">Bayaran</button>`:''}</div>`}
+async function client(){
+ const [note,pays,news]=await Promise.all([
+  run(sb.from('notes').select().eq('user_id',me.id).single()),
+  run(sb.from('payments').select().eq('user_id',me.id).order('id',{ascending:false})),
+  run(sb.from('announcements').select().order('id',{ascending:false}).limit(3))]);
+ const p=plan(me);
+ // Free plan: nabubura ang notes tuwing 2 buwan
+ const start=new Date(Math.max(new Date(note.started_at),new Date(me.plan_until||0))), reset=new Date(start);reset.setMonth(reset.getMonth()+2);
+ if(p===1&&reset<new Date()){note.content='';await run(sb.from('notes').update({content:'',started_at:new Date()}).eq('user_id',me.id));return client()}
+ $('app').innerHTML=head+`<div class="box"><b>Hi, ${esc(me.name||me.email)}!</b><br>Selected plan: <b>${PLANS[p].n}</b><br>
+ <small>${p===1?'Mare-reset ang data sa '+date(reset):'Active hanggang '+date(me.plan_until)}</small></div>`
+ +tracker(pays)
+ +news.map(a=>`<div class="box">📢 ${esc(a.body)}</div>`).join('')+cards()
+ +`<div class="box" id="pay" hidden></div>
+ <div class="box"><h3>Cloud notes</h3><textarea id="note" rows="5">${esc(note.content)}</textarea>${p>1?'<small id="st">Auto-save naka-on</small>':'<button data-a="save">Save</button>'}</div>
+ <div class="box scroll"><h3>Payment history</h3><table>${pays.map(x=>`<tr><td>${date(x.created_at)}</td><td>Plan ${x.plan}</td><td>${money(x.amount)}</td><td>${esc(x.method)}</td><td>${esc(x.status)}</td></tr>`).join('')||'<tr><td>Wala pang bayad. Pumili ng plan sa taas.</td></tr>'}</table></div>
+ <div class="box"><input id="np" type="password" placeholder="Bagong password"><button class="alt" data-a="pass">Change password</button><button class="alt" data-a="out">Log out</button></div>`;
+ let t;if(p>1)$('note').oninput=()=>{$('st').textContent='Sine-save…';clearTimeout(t);t=setTimeout(async()=>{await saveNote();if($('st'))$('st').textContent='Saved sa cloud'},800)};
+}
+const saveNote=()=>run(sb.from('notes').update({content:$('note').value}).eq('user_id',me.id));
+
+let users=[],pays=[];
+async function admin(){
+ users=await run(sb.from('profiles').select().order('created_at',{ascending:false}));
+ pays=await run(sb.from('payments').select('*,profiles(email)').order('id',{ascending:false}));
+ const paid=users.filter(u=>plan(u)>1), pend=pays.filter(x=>x.status==='pending');
+ $('app').innerHTML=`<h1>Admin panel</h1><button class="alt" data-a="back">Bumalik</button><button class="alt" data-a="csv">Export CSV</button><button class="alt" data-a="peso">$ / ₱</button>
+ <div class="grid"><div class="box">Clients<h2>${users.length}</h2></div><div class="box">Paid<h2>${paid.length}</h2></div><div class="box">Monthly revenue<h2>${money(paid.reduce((a,u)=>a+PLANS[plan(u)].usd,0))}</h2></div></div>
+ <div class="box scroll"><h3>Pending payments (${pend.length})</h3><table>${pend.map(x=>`<tr><td>${esc(x.profiles?.email)}</td><td>Plan ${x.plan}</td><td>${money(x.amount)}</td><td>${esc(x.method)}</td><td>Ref: ${esc(x.ref)}</td><td><button data-a="ok" data-v="${x.id}">Approve</button><button class="alt" data-a="no" data-v="${x.id}">Reject</button></td></tr>`).join('')||'<tr><td>Walang pending.</td></tr>'}</table></div>
+ <div class="box"><h3>Clients</h3><input id="find" placeholder="Hanapin ang email o pangalan"><div class="scroll"><table>${users.map(u=>`<tr class="u"><td>${esc(u.name)}<br><small>${esc(u.email)}</small></td>
+ <td><select data-id="${u.id}">${[1,2,3].map(n=>`<option value="${n}" ${plan(u)===n?'selected':''}>Plan ${n}</option>`).join('')}</select></td><td>${date(u.plan_until)}</td>
+ <td>${u.role==='admin'?'Admin':`<button class="alt" data-a="sus" data-v="${u.id}">${u.suspended?'Unsuspend':'Suspend'}</button>`}</td></tr>`).join('')}</table></div></div>
+ <div class="box"><h3>Announcement</h3><textarea id="ann"></textarea><button data-a="post">I-post</button></div>
+ <div class="box"><h3>Settings</h3>Peso rate ($1)<input id="rate" type="number" step="0.01" value="${cfg.php_rate}">GCash number<input id="gc" value="${esc(cfg.gcash)}">PayPal email<input id="pp" value="${esc(cfg.paypal)}"><button data-a="cfg">Save settings</button></div>`;
+ $('find').oninput=e=>document.querySelectorAll('tr.u').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
+ document.querySelectorAll('select[data-id]').forEach(s=>s.onchange=async()=>{
+  const d=new Date();d.setMonth(d.getMonth()+1);
+  await run(sb.from('profiles').update({plan:+s.value,plan_until:s.value>1?d:null}).eq('id',s.dataset.id));say('Na-update ang plan');render()});
+}
+const creds=()=>({email:$('em').value.trim(),password:$('pw').value});
+const act={
+ peso(){peso=!peso;if(!me){const k=['nm','em','pw'].map(i=>$(i).value);render().then(()=>['nm','em','pw'].forEach((i,n)=>$(i).value=k[n]));return}render()},
+ async login(){await run(sb.auth.signInWithPassword(creds()));render()},
+ async signup(){const d=await run(sb.auth.signUp({...creds(),options:{data:{name:$('nm').value}}}));d.session?render():say('Check mo ang email para i-confirm.')},
+ async forgot(){await run(sb.auth.resetPasswordForEmail($('em').value.trim(),{redirectTo:location.href}));say('Naipadala ang reset link.')},
+ async out(){await sb.auth.signOut();view='client';render()},
+ async pass(){await run(sb.auth.updateUser({password:$('np').value}));say('Napalitan ang password')},
+ async save(){await saveNote();say('Saved')},
+ buy(v){const b=$('pay');b.hidden=false;b.innerHTML=`<h3>Bayad para sa Plan ${v}</h3>Pumili ng payment option:<br><button data-a="method" data-v="${v}:GCash">GCash</button><button data-a="method" data-v="${v}:PayPal">PayPal</button><div id="how"></div>`;b.scrollIntoView()},
+ method(x){const[v,m]=x.split(':'),u=PLANS[v].usd,to=m==='GCash'?cfg.gcash:cfg.paypal,amt=m==='GCash'?'₱'+Math.round(u*cfg.php_rate):'$'+u+' USD';
+  $('how').innerHTML=`<p>Magpadala ng <b>${amt}</b> sa ${m}:<br><b>${esc(to)}</b></p><button class="alt" data-a="copy" data-v="${esc(to)}">Copy</button>${m==='PayPal'?'<a href="https://www.paypal.com/myaccount/transfer/homepage" target="_blank" rel="noopener" style="color:var(--go)">Buksan ang PayPal</a>':''}<input id="ref" placeholder="${m} reference / transaction ID"><button data-a="send" data-v="${x}">Ipadala sa admin</button>`},
+ async copy(v){await navigator.clipboard.writeText(v);say('Na-copy')},
+ async send(x){const[v,method]=x.split(':'),ref=$('ref').value.trim();if(!ref)return say('Ilagay ang reference number');await run(sb.from('payments').insert({plan:+v,amount:PLANS[v].usd,ref,method}));say('Naipadala. Hintayin ang approval.');render()},
+ async ok(v){await run(sb.rpc('review',{pid:+v,ok:true}));render()},
+ async no(v){await run(sb.rpc('review',{pid:+v,ok:false}));render()},
+ async sus(v){const u=users.find(x=>x.id===v);await run(sb.from('profiles').update({suspended:!u.suspended}).eq('id',v));render()},
+ async post(){const body=$('ann').value.trim();if(!body)return;await run(sb.from('announcements').insert({body}));say('Na-post');render()},
+ async cfg(){await run(sb.from('settings').update({php_rate:+$('rate').value,gcash:$('gc').value,paypal:$('pp').value}).eq('id',1));say('Saved');render()},
+ back(){view='client';render()},
+ csv(){const q=s=>'"'+String(s??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
+  const t=['name,email,plan,until',...users.map(u=>[u.name,u.email,plan(u),u.plan_until].map(q).join(','))].join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='clients.csv';a.click()}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act[b.dataset.a](b.dataset.v)});
+$('logo').onclick=()=>{if(!me)return say('Mag-log in muna.');if(me.role==='admin'){view='admin';render()}};
+sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')setTimeout(()=>say('Ilagay ang bagong password sa ibaba, tapos Change password.'),500)});
+render();
+</script></body></html>
