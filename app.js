@@ -482,3 +482,12 @@ $('saveLog').onclick = () => el('a', '', { href: URL.createObjectURL(new Blob([$
 log('Web Serial ready @ 115200 baud.');
 load();
 sb.rpc('visit').then(({ data }) => { if (data) $('visits').textContent = data.toLocaleString(); });
+
+// --- image lightbox: click any picture to zoom ---
+document.addEventListener('click', e => {
+  const img = e.target.closest('.item img, #wiring, #logo');
+  if (!img || !img.src || img.hidden) return;
+  $('lightboxImg').src = img.src;
+  $('lightbox').showModal();
+});
+$('lightbox').onclick = () => $('lightbox').close();
