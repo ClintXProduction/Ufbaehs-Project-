@@ -73,9 +73,20 @@ $('openLinks').onclick = () => $('linksDialog').showModal();
 $('closeLinks').onclick = () => $('linksDialog').close();
 async function load() {
  try {
-  const [f, s, siteRes] = await Promise.all([sb.from('firmware').select('*').order('id', { ascending: false }),
-    sb.from('shop_links').select('*').order('id'), sb.from('site').select('*').single()]);
+  const [f, s, siteRes, p] = await Promise.all([sb.from('firmware').select('*').order('id', { ascending: false }),
+    sb.from('shop_links').select('*').order('id'), sb.from('site').select('*').single(),
+    sb.from('pcb_listings').select('*').order('id', { ascending: false })]);
   if (f.error || s.error) return log('Hindi ma-load. I-check ang config.js at SQL.');
+  if (!p.error) {
+    $('pcbList').replaceChildren(...p.data.map(x => {
+      const r = row(x, [x.price, x.description].filter(Boolean).join(' · '),
+        [el('a', x.sold ? 'Sold' : 'Bumili / Tingnan', { href: /^https?:/i.test(x.link) ? x.link : '#', target: '_blank', rel: 'noopener' })]);
+      if (x.sold) r.style.opacity = '.55';
+      return r;
+    }));
+    if (!p.data.length) $('pcbList').textContent = 'Wala pang PCB listing.';
+    adminList('pcbAdmin', 'pcb_listings', 'pcbForm', p.data);
+  }
   site = siteRes.data || {};
   applyDesign(site);
   shopData = s.data; fCache = f.data; sCache = s.data;
@@ -97,7 +108,7 @@ async function load() {
 
 function tab(name) {
   for (const b of document.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === name);
-  for (const id of ['flasher', 'vault', 'guide', 'studio']) $(id).hidden = id !== name;
+  for (const id of ['flasher', 'vault', 'guide', 'pcb', 'studio']) $(id).hidden = id !== name;
   $(name).querySelectorAll('.card').forEach(c => { c.style.animation = 'none'; void c.offsetHeight; c.style.animation = ''; });
 }
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => tab(b.dataset.tab));
@@ -188,7 +199,7 @@ function adminList(box, table, formId, items) {
   $(box).replaceChildren(...items.map(x => row(x, table === 'firmware' ? savedFiles(x).replaceAll('\n', ' · ') : '', [
     el('button', 'Edit', { type: 'button', onclick: () => {
       const f = $(formId); f.reset();
-      for (const k of ['id', 'name', 'chip', 'version', 'description', 'url', 'address', 'image_url', 'label', 'boot_address', 'part_address', 'group_name', 'wiring_url', 'notes', 'platform'])
+      for (const k of ['id', 'name', 'chip', 'version', 'description', 'url', 'address', 'image_url', 'label', 'boot_address', 'part_address', 'group_name', 'wiring_url', 'notes', 'platform', 'price', 'link', 'sold'])
         if (f.elements[k]) { if (f.elements[k].type === 'checkbox') f.elements[k].checked = x[k] !== false; else f.elements[k].value = k.endsWith('address') ? '0x' + x[k].toString(16) : x[k] ?? ''; }
       if (table === 'firmware') $('saved').textContent = 'Naka-save na files (pumili lang kung papalitan):\n' + savedFiles(x);
       f.scrollIntoView();
@@ -222,6 +233,7 @@ function saver(formId, table) {
     const { id, file, image, wiring } = v;
     delete v.id; delete v.file; delete v.image; delete v.wiring; v.image_url ||= null;
     if (table === 'firmware') v.published = form.elements.published.checked;
+    if (table === 'pcb_listings') v.sold = form.elements.sold.checked;
     try {
       say('Saving…');
       if ('address' in v) {
@@ -260,6 +272,7 @@ function saver(formId, table) {
 }
 saver('fwForm', 'firmware');
 saver('shopForm', 'shop_links');
+saver('pcbForm', 'pcb_listings');
 
 const base = { title: 'Ufbaehs Project', headline: 'BLACK PACKET', subtitle: 'Single Merged Binary Web Serial Flasher for ESP32-C5',
   notice: '', disclaimer: $('disclaimer').textContent, green: '#05c27c', bg: '#000000', card: '#0f172a', mode: 'admin', wiringOn: true, shopOn: true, consoleOn: true };
