@@ -17,7 +17,17 @@ small{color:var(--dim)}.scroll{overflow-x:auto}table{width:100%;border-collapse:
 #logo{position:fixed;right:8px;bottom:8px;width:16px;height:16px;padding:0;opacity:.18;background:var(--go);clip-path:polygon(55% 0,0 62%,45% 62%,45% 100%,100% 38%,55% 38%)}
 #msg{position:fixed;top:10px;left:10px;right:10px;max-width:420px;margin:auto;background:var(--go);color:#06150e;padding:10px;border-radius:8px}
 [hidden]{display:none!important}
-</style></head><body>
+</style><style>
+body{background:radial-gradient(900px 500px at 50% -10%,#3ecf8e33,transparent),var(--bg);min-height:100vh}
+h1{background:linear-gradient(90deg,var(--go),#4aa8ff);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800;letter-spacing:-.02em}
+.box{border-radius:18px;padding:18px;box-shadow:0 8px 24px #0003}.box h3{margin-top:0}
+.grid .box{transition:transform .2s}.grid .box:hover{transform:translateY(-3px)}.on{box-shadow:0 0 0 3px #3ecf8e33}
+button{border-radius:999px;padding:10px 16px;transition:transform .1s,filter .2s}button:hover{filter:brightness(1.12)}button:active{transform:scale(.96)}
+.price{padding:0}input,select,textarea{border-radius:12px}input:focus,select:focus,textarea:focus{outline:2px solid var(--go)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.bar{background:linear-gradient(90deg,var(--go),#4aa8ff)}
+#logo{border-radius:0;padding:0}
+</style>
+</head><body>
 <div id="msg" hidden></div>
 <main id="app">Loading…</main>
 <button id="logo" aria-label="Admin"></button>
@@ -246,5 +256,21 @@ Object.assign(act,{
  async adel(v){if(!confirm('Burahin ang announcement?'))return;await run(sb.from('announcements').delete().eq('id',v));render()},
  backup(){file('backup.json',JSON.stringify({users,pays},null,1),'application/json')}
 });
+// ===== START / DUE DATE EDITOR =====
+const ymd=d=>d?new Date(d).toLocaleDateString('en-CA'):'';
+const nextMonth=s=>{const d=new Date(s+'T12:00'),day=d.getDate();d.setMonth(d.getMonth()+1);if(d.getDate()!==day)d.setDate(0);return ymd(d)};
+const tracker2=tracker;
+tracker=function(p){return tracker2(p).replace('Next due:',`Start date: ${me.plan>1?date(me.plan_start&&me.plan_start+'T12:00'):'—'}<br>Next due:`)};
+const admin3=admin;
+admin=async function(){await admin3();
+ $('app').querySelector('.grid').insertAdjacentHTML('afterend',box('📅 Edit start at due date',
+ `<label>Client<select id="dc">${users.map(u=>`<option value="${u.id}">${esc(u.email)}</option>`).join('')}</select></label>
+ <label>Plan<select id="dp"><option value="2">Plan 2</option><option value="3">Plan 3</option></select></label>
+ <div class="two"><label>Start date<input type="date" id="ds"></label><label>Due date<input type="date" id="dd"></label></div>${btn('dsave','💾 Save dates')}`));
+ const fill=()=>{const u=users.find(x=>x.id===$('dc').value);if(!u)return;$('dp').value=u.plan>1?u.plan:2;$('ds').value=u.plan_start||ymd(new Date());$('dd').value=ymd(u.plan_until)||nextMonth($('ds').value)};
+ $('dc').onchange=fill;$('ds').onchange=()=>{if($('ds').value)$('dd').value=nextMonth($('ds').value)};fill();
+};
+act.dsave=async()=>{const s=$('ds').value,d=$('dd').value;if(!s||!d||d<s)return say('Dapat mas huli ang due date sa start date');
+ await run(sb.from('profiles').update({plan:+$('dp').value,plan_start:s,plan_until:new Date(d+'T23:59:59').toISOString()}).eq('id',$('dc').value));say('Na-save ang dates');render()};
 render();
 </script></body></html>
