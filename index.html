@@ -1,11 +1,11 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Ufbaehs Flasher</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>ESP Web Flasher</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css"></head><body>
-<nav><strong id="siteName">Ufbaehs Project</strong><div><button class="on" data-tab="flasher">Flasher</button><button data-tab="vault">Firmware Vault</button><button data-tab="guide">Guide</button><button data-tab="pcb">PCB Shop</button><button data-tab="studio" id="studioTab" hidden>Admin Studio</button></div><small>👥 <span id="visits">–</span></small></nav>
+<nav><strong id="siteName">Ufbaehs Project</strong><div><button class="on" data-tab="flasher">Flasher</button><button data-tab="vault">Firmware Vault</button><button data-tab="guide">Guide</button><button data-tab="pcb">PCB Shop</button><button data-tab="yellow">Project Yellow</button><button data-tab="studio" id="studioTab" hidden>Admin Studio</button></div><small>👥 <span id="visits">–</span></small></nav>
 <div id="toastBox"></div>
 <main>
-<div class="brand"><img id="logo" alt="Logo" hidden><h1 id="headline">Loading...</h1></div>
+<div class="brand"><img id="logo" alt="Logo" hidden><h1 id="headline">BLACK PACKET</h1></div>
 <small id="subtitle">Single Merged Binary Web Serial Flasher for ESP32-C5</small>
 <p id="notice" class="card note" hidden></p>
 <p class="bar"><small id="support"></small><button id="share">Share link</button><button id="saveLog">Download console log</button></p>
@@ -32,11 +32,25 @@
 3. Pindutin ang Select COM Port.
 4. Pindutin ang Flash at hintaying mag-100%.</div></section><section class="card"><h3 id="guideTitle2">Ayaw mag-connect?</h3><p id="guideTrouble" style="white-space:pre-line">Hawakan ang BOOT, pindutin at bitawan ang RESET, bitawan ang BOOT, tapos subukan ulit. Isara rin ang ibang app na gumagamit ng COM port.</p></section>
 <p id="devCredit" class="card note">👨‍💻 Web Designer: CLTX4</p></div>
+<div id="yellow" hidden>
+<section class="card"><h3 id="pyTitle">Project Yellow</h3>
+<div id="pyVideoBox" style="aspect-ratio:16/9;max-width:720px;margin:auto" hidden><iframe id="pyVideo" width="100%" height="100%" src="" title="Project Yellow video" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>
+</section>
+<section class="card"><h3 id="pyStepsTitle">Paano mag-flash</h3><div id="pySteps" style="white-space:pre-line"></div></section>
+<section class="card"><h3>Shop / Parts Links</h3><div id="pyShopList"></div></section>
+</div>
 <div id="pcb" hidden><p class="bar"><small>Mga PCB na ibinebenta</small></p><div id="pcbList"></div></div>
 <div id="vault" hidden><input id="search" type="search" placeholder="Search firmware…"><div id="fwList"></div></div>
 <div id="studio" class="studio" hidden>
-<section class="card"><h3>Admin Studio</h3><p class="subs"><button class="on" data-sub="dash">Dashboard</button><button data-sub="bin">Edit .BIN Files</button><button data-sub="pcbAdmin">PCB Shop</button><button data-sub="design">Edit Design</button><button data-sub="files">File Save</button><button data-sub="logs">Flash Logs</button><button data-sub="acct">🔑 Account</button><button data-sub="master" id="masterTabBtn" hidden>👑 Master</button><button id="logout">Sign Out</button></p></section>
+<section class="card"><h3>Admin Studio</h3><p class="subs"><button class="on" data-sub="dash">Dashboard</button><button data-sub="bin">Edit .BIN Files</button><button data-sub="pcbAdmin">PCB Shop</button><button data-sub="yellowAdmin">Project Yellow</button><button data-sub="design">Edit Design</button><button data-sub="files">File Save</button><button data-sub="logs">Flash Logs</button><button data-sub="acct">🔑 Account</button><button data-sub="master" id="masterTabBtn" hidden>👑 Master</button><button id="logout">Sign Out</button></p></section>
 <div data-pane="dash"><div class="card"><h3>Overview</h3><div class="two" id="statsGrid"></div></div></div>
+<div data-pane="yellowAdmin"><form id="yellowForm" class="card"><h3>Project Yellow Page</h3>
+<label>Page title<input name="pyTitle" placeholder="Project Yellow"></label>
+<label>YouTube video link<input name="pyVideo" type="url" placeholder="https://youtu.be/..."></label>
+<label>Steps title<input name="pyStepsTitle" placeholder="Paano mag-flash"></label>
+<label>Steps / instructions<textarea name="pySteps" rows="6" placeholder="1. ...&#10;2. ..."></textarea></label>
+<button>Save Project Yellow</button></form>
+<p><small>Para sa shop/parts links, gamitin ang <b>Edit .BIN Files → Add / edit shop link</b>, ilagay na "Project Yellow" ang Product group.</small></p></div>
 <div data-pane="pcbAdmin"><form id="pcbForm" class="card"><h3>Add / edit PCB listing</h3><input type="hidden" name="id"><input name="name" placeholder="Pangalan ng PCB" required><textarea name="description" placeholder="Detalye"></textarea><input name="price" placeholder="Presyo (hal. ₱350)"><input name="link" type="url" placeholder="Link (Shopee, FB, atbp.)" required><label>Picture link<input name="image_url" type="url" pattern="https://.*" placeholder="https://…"></label><label>o mag-upload<input name="image" type="file" accept="image/*"></label><label><input type="checkbox" name="sold"> Sold na (lalabas na naka-gray)</label><button>Save listing</button> <button type="reset">Clear</button></form><div id="pcbAdmin"></div></div>
 <div data-pane="bin"><form id="fwForm" class="card"><h3>Add / edit firmware</h3><p id="saved"></p><input type="hidden" name="id"><input name="name" placeholder="Name" required><select name="chip"><option>ESP32-C5</option><option>ESP32</option><option>ESP32-S3</option><option>ESP32-C3</option><option>ESP8266</option><option>BW16 (RTL8720DN)</option></select><label>Flashing method<select name="platform"><option value="esp32">ESP32 family (Web Serial dito mismo)</option><option value="ameba">Ameba / BW16 / RTL8720 (gagamit ng opisyal na Realtek tool)</option></select></label><input name="label" placeholder="Button text (hal. ESP32-C5)"><input name="version" placeholder="Version"><textarea name="description" placeholder="Description"></textarea><label>App address (0x10000 kung may bootloader)<input name="address" value="0x0"></label><label>App o Merged .bin<input name="file" type="file" accept=".bin"></label>
 <label>Bootloader .bin<input name="boot" type="file" accept=".bin"></label><div class="two"><label>Bootloader address<input name="boot_address" value="0x2000"></label><label><input type="checkbox" name="boot_remove"> Alisin ang bootloader</label></div>
