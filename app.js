@@ -89,6 +89,14 @@ async function load() {
   }
   site = siteRes.data || {};
   applyDesign(site);
+  applyProjectYellow(site);
+  const pyLinks = s.data.filter(x => x.group_name === 'Project Yellow');
+  $('pyShopList').replaceChildren(...pyLinks.map(x => {
+    const r = row(x, '', []);
+    r.querySelector('span').replaceWith(el('a', x.url, { href: /^https?:/i.test(x.url) ? x.url : '#', target: '_blank', rel: 'noopener' }));
+    return r;
+  }));
+  if (!pyLinks.length) $('pyShopList').textContent = 'Wala pang links.';
   shopData = s.data; fCache = f.data; sCache = s.data;
   const hideAll = site.design?.hideAllFirmware;
   const pub = hideAll ? [] : f.data.filter(x => x.published !== false);
@@ -108,7 +116,7 @@ async function load() {
 
 function tab(name) {
   for (const b of document.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === name);
-  for (const id of ['flasher', 'vault', 'guide', 'pcb', 'studio']) $(id).hidden = id !== name;
+  for (const id of ['flasher', 'vault', 'guide', 'pcb', 'yellow', 'studio']) $(id).hidden = id !== name;
   $(name).querySelectorAll('.card').forEach(c => { c.style.animation = 'none'; void c.offsetHeight; c.style.animation = ''; });
 }
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => tab(b.dataset.tab));
@@ -279,6 +287,21 @@ const base = { title: 'Ufbaehs Project', headline: 'BLACK PACKET', subtitle: 'Si
 const guideBase = { guideTitle1: $('guideTitle1').textContent, guideSteps: $('guideSteps').textContent.trim(),
   guideTitle2: $('guideTitle2').textContent, guideTrouble: $('guideTrouble').textContent.trim(), hideAllFirmware: false };
 
+// --- Project Yellow page ---
+const pyBase = { pyTitle: $('pyTitle').textContent, pyVideo: '', pyStepsTitle: $('pyStepsTitle').textContent, pySteps: '' };
+function youtubeEmbed(url) {
+  const m = (url || '').match(/(?:youtu\.be\/|v=|embed\/)([\w-]{11})/);
+  return m ? `https://www.youtube.com/embed/${m[1]}` : '';
+}
+function applyProjectYellow(site) {
+  const y = { ...pyBase, ...site.design?.py };
+  $('pyTitle').textContent = y.pyTitle; $('pyStepsTitle').textContent = y.pyStepsTitle; $('pySteps').textContent = y.pySteps;
+  const src = youtubeEmbed(y.pyVideo);
+  $('pyVideoBox').hidden = !src; $('pyVideo').src = src || '';
+  const yf = $('yellowForm').elements;
+  yf.pyTitle.value = y.pyTitle; yf.pyVideo.value = y.pyVideo; yf.pyStepsTitle.value = y.pyStepsTitle; yf.pySteps.value = y.pySteps;
+}
+
 // --- Master: lahat ng ibang text sa site (nav, buttons, pin labels, atbp.) ---
 const textFields = [
   ['navFlasher', '[data-tab="flasher"]', 'text', 'Tab: Flasher'],
@@ -381,6 +404,12 @@ $('textsForm').onsubmit = async e => {
   const texts = {};
   for (const [key] of textFields) texts[key] = e.target.elements[key].value;
   await saveSite({ design: { ...(site.design || {}), texts } });
+};
+$('yellowForm').onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target.elements;
+  const py = { pyTitle: f.pyTitle.value, pyVideo: f.pyVideo.value, pyStepsTitle: f.pyStepsTitle.value, pySteps: f.pySteps.value };
+  await saveSite({ design: { ...(site.design || {}), py } });
 };
 $('hideAllForm').onsubmit = async e => {
   e.preventDefault();
