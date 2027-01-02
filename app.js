@@ -90,13 +90,6 @@ async function load() {
   site = siteRes.data || {};
   applyDesign(site);
   applyProjectYellow(site);
-  const pyLinks = s.data.filter(x => x.group_name === 'Project Yellow');
-  $('pyShopList').replaceChildren(...pyLinks.map(x => {
-    const r = row(x, '', []);
-    r.querySelector('span').replaceWith(el('a', x.url, { href: /^https?:/i.test(x.url) ? x.url : '#', target: '_blank', rel: 'noopener' }));
-    return r;
-  }));
-  if (!pyLinks.length) $('pyShopList').textContent = 'Wala pang links.';
   shopData = s.data; fCache = f.data; sCache = s.data;
   const hideAll = site.design?.hideAllFirmware;
   const pub = hideAll ? [] : f.data.filter(x => x.published !== false);
@@ -331,8 +324,43 @@ const textFields = [
 ];
 const textsBase = {};
 for (const [key, sel, prop] of textFields) { const n = document.querySelector(sel); textsBase[key] = prop === 'placeholder' ? n.placeholder : n.textContent; }
+
+// --- EN / FIL language switch ---
+// Ito ang English na bersyon ng mga DEFAULT na text lang (hindi kasama ang sarili mong custom text
+// na na-save mo na sa Master text editor — mananatili iyon sa wika na in-type mo).
+const i18nEN = {
+  navFlasher: 'Flasher', navVault: 'Firmware Vault', navGuide: 'Guide', shareBtn: 'Share link',
+  saveLogBtn: 'Download console log', customBtn: 'Custom Merge .BIN', comDefault: 'No COM port connected',
+  pickBtn: 'Select COM Port', fwHeading: 'Firmware (.bin)', eraseLabel: 'Erase full SPI flash before writing',
+  goBtn: 'Flash Single .BIN (Connect COM & Auto-Flash)', flashStateLabel: 'Flash State:', monBtn: 'UART Monitor',
+  copyBtn: 'Copy', clearBtn: 'Clear', cmdPlaceholder: 'Start UART Monitor to send commands', sendBtn: 'Send',
+  shopLinksBtn: '🛒 Shop Links', pinT1: 'USB D+ / D-', pinD1: 'Serial ROM download', pinT2: 'GPIO28 (BOOT)',
+  pinD2: 'LOW for UART download', pinT3: 'EN (CHIP_PU)', pinD3: 'Reset via RTS', pinT4: '3V3 / GND',
+  pinD4: 'Common ground, 3.3V logic', disclaimerTitle: 'DISCLAIMER', devCreditText: '👨‍💻 Web Designer: CLTX4',
+};
+const i18nGuideEN = {
+  guideTitle1: 'How to flash', guideTitle2: "Can't connect?",
+  guideSteps: '1. Use Chrome or Edge on a computer.\n2. Plug in the board with a USB data cable.\n3. Click Select COM Port.\n4. Click Flash and wait until 100%.',
+  guideTrouble: 'Hold BOOT, press and release RESET, release BOOT, then try again. Also close other apps using the COM port.',
+};
+const disclaimerEN = 'This device is designed for educational purposes, cybersecurity research, and authorized penetration testing only.';
+const disclaimerFIL = base.disclaimer;
+let lang = localStorage.getItem('lang') === 'en' ? 'en' : 'fil';
+$('langEN').classList.toggle('on', lang === 'en'); $('langFIL').classList.toggle('on', lang === 'fil');
+base.disclaimer = lang === 'en' ? disclaimerEN : disclaimerFIL;
+function curTextsBase() { return lang === 'en' ? { ...textsBase, ...i18nEN } : textsBase; }
+function curGuideBase() { return lang === 'en' ? { ...guideBase, ...i18nGuideEN } : guideBase; }
+function setLang(l) {
+  lang = l; localStorage.setItem('lang', l);
+  base.disclaimer = l === 'en' ? disclaimerEN : disclaimerFIL;
+  $('langEN').classList.toggle('on', l === 'en'); $('langFIL').classList.toggle('on', l === 'fil');
+  if (site) applyDesign(site);
+}
+$('langEN').onclick = () => setLang('en');
+$('langFIL').onclick = () => setLang('fil');
+
 function applyTexts(texts) {
-  const t = { ...textsBase, ...texts };
+  const t = { ...curTextsBase(), ...texts };
   for (const [key, sel, prop] of textFields) {
     const n = document.querySelector(sel);
     if (prop === 'placeholder') n.placeholder = t[key]; else n.textContent = t[key];
@@ -349,14 +377,14 @@ buildTextsForm();
 let started = false;
 function applyDesign(site) {
   const d = { ...base, ...site.design };
-  const g = { ...guideBase, ...site.design };
+  const g = { ...curGuideBase(), ...site.design };
   for (const [id, k] of [['guideTitle1', 'guideTitle1'], ['guideSteps', 'guideSteps'], ['guideTitle2', 'guideTitle2'], ['guideTrouble', 'guideTrouble']]) $(id).textContent = g[k];
   const mf = $('masterForm').elements;
   for (const k of ['guideTitle1', 'guideSteps', 'guideTitle2', 'guideTrouble']) mf[k].value = g[k];
   $('hideAllForm').elements.hideAllFirmware.checked = g.hideAllFirmware;
   applyTexts(site.design?.texts);
   const tf = $('textsForm').elements;
-  const t = { ...textsBase, ...site.design?.texts };
+  const t = { ...curTextsBase(), ...site.design?.texts };
   for (const [key] of textFields) tf[key].value = t[key];
   for (const [id, k] of [['siteName', 'title'], ['headline', 'headline'], ['subtitle', 'subtitle'], ['notice', 'notice'], ['disclaimer', 'disclaimer']]) $(id).textContent = d[k];
   $('headline').setAttribute('aria-label', d.headline);
