@@ -116,3 +116,7 @@ nav button.on{position:relative}nav button.on::after{content:"";position:absolut
 #lightbox{background:transparent;border:0;padding:0;max-width:94vw;max-height:94vh;box-shadow:none}
 #lightbox::backdrop{background:#000d}
 #lightbox img{display:block;max-width:94vw;max-height:94vh;object-fit:contain;border-radius:10px;cursor:zoom-out}
+
+/* --- maliit na "seamless" thunder icon papunta sa admin login --- */
+#bolt{background:none;border:0;padding:2px 4px;font-size:13px;opacity:.28;cursor:default;transition:opacity .2s}
+#bolt:hover,#bolt:focus-visible{opacity:1;cursor:pointer}
