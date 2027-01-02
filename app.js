@@ -474,11 +474,15 @@ function openStudio() {
   $('studioTab').hidden = false; $('masterTabBtn').hidden = myRole !== 'master';
   $('admin').close(); tab('studio');
 }
-addEventListener('keydown', async e => {
+async function tryAdminAccess() {
+  if (await isAdmin()) openStudio(); else if (!$('admin').open) $('admin').showModal();
+}
+addEventListener('keydown', e => {
   if (!e.shiftKey || e.key !== 'F9') return;
   e.preventDefault();
-  if (await isAdmin()) openStudio(); else if (!$('admin').open) $('admin').showModal();
+  tryAdminAccess();
 });
+$('bolt').onclick = tryAdminAccess;
 $('close').onclick = () => $('admin').close();
 const toEmail = u => u.includes('@') ? u : u.trim().toLowerCase() + '@example.com';
 $('login').onsubmit = async e => {
