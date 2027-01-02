@@ -1,276 +1,88 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Supabase Authentication</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<style>
-:root{color-scheme:dark;--bg:#0f1a17;--card:#17261f;--line:#2c4438;--text:#e8f3ec;--dim:#93ab9f;--go:#3ecf8e}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
-main{max-width:900px;margin:auto;padding:20px 16px 60px}h1{font-size:1.9rem;line-height:1.15}
-.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.grid .box{margin:0}
-.on{border:2px solid var(--go)}
-input,textarea,select{width:100%;padding:10px;margin:5px 0;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}
-button{padding:9px 14px;margin:4px 4px 4px 0;border:0;border-radius:8px;background:var(--go);color:#06150e;font-weight:600;cursor:pointer}
-button.alt{background:transparent;color:var(--text);border:1px solid var(--line)}
-.price{font-size:1.7rem;font-weight:700;cursor:pointer;background:none;color:var(--go);padding:0}
-small{color:var(--dim)}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.9rem}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
-#logo{position:fixed;right:8px;bottom:8px;width:16px;height:16px;padding:0;opacity:.18;background:var(--go);clip-path:polygon(55% 0,0 62%,45% 62%,45% 100%,100% 38%,55% 38%)}
-#msg{position:fixed;top:10px;left:10px;right:10px;max-width:420px;margin:auto;background:var(--go);color:#06150e;padding:10px;border-radius:8px}
-[hidden]{display:none!important}
-</style><style>
-body{background:radial-gradient(900px 500px at 50% -10%,#3ecf8e33,transparent),var(--bg);min-height:100vh}
-h1{background:linear-gradient(90deg,var(--go),#4aa8ff);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800;letter-spacing:-.02em}
-.box{border-radius:18px;padding:18px;box-shadow:0 8px 24px #0003}.box h3{margin-top:0}
-.grid .box{transition:transform .2s}.grid .box:hover{transform:translateY(-3px)}.on{box-shadow:0 0 0 3px #3ecf8e33}
-button{border-radius:999px;padding:10px 16px;transition:transform .1s,filter .2s}button:hover{filter:brightness(1.12)}button:active{transform:scale(.96)}
-.price{padding:0}input,select,textarea{border-radius:12px}input:focus,select:focus,textarea:focus{outline:2px solid var(--go)}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.bar{background:linear-gradient(90deg,var(--go),#4aa8ff)}
-#logo{border-radius:0;padding:0}
-</style>
-</head><body>
-<div id="msg" hidden></div>
-<main id="app">Loading…</main>
-<button id="logo" aria-label="Admin"></button>
-<script>
-// ===== ILAGAY ANG SAYO (Supabase > Project Settings > API) =====
-const URL_ = 'https://prdhdkncbrsekvufwfom.supabase.co';
-const KEY = 'sb_publishable_O0qnPuvNgjwJePYbqalthw_hbf7l35A';   // anon/publishable key LANG. Huwag ang service_role!
-const sb = supabase.createClient(URL_, KEY);
-const PLANS = {
- 1:{n:'Plan 1 – Free',usd:0,b:['Resettable every 2 months']},
- 2:{n:'Plan 2',usd:4,b:['Non-resettable','Auto-saved on cloud','2–15 GB Cloud RAM']},
- 3:{n:'Plan 3',usd:8,b:['Non-resettable','Auto-saved on cloud','15–64 GB Cloud RAM','64–128 GB Cloud Storage','Added security guidelines','Connected to Claude / Copilot / Gemini']}};
-let me=null, cfg={php_rate:61.5,gcash:'09661821176',paypal:'bracenoclint@gmail.com'}, peso=false, view='client';
-const $=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const money=u=>peso?'₱'+Math.round(u*cfg.php_rate).toLocaleString():'$'+u;
-const date=d=>d?new Date(d).toLocaleDateString():'—';
-const plan=p=>p.plan_until&&new Date(p.plan_until)<new Date()?1:p.plan;
-function say(t){$('msg').textContent=t;$('msg').hidden=false;setTimeout(()=>$('msg').hidden=true,3500)}
-async function run(q){const{data,error}=await q;if(error){say(error.message);throw error}return data}
-function cards(){return '<div class="grid">'+Object.entries(PLANS).map(([k,p])=>{
- const cur=me&&plan(me)==k;
- return `<div class="box ${cur?'on':''}"><h3>${p.n}</h3><button class="price" data-a="peso" title="Palitan ang currency">${money(p.usd)} <small>/ month</small></button>
- <ul>${p.b.map(x=>`<li>${x}</li>`).join('')}</ul>${me&&k>1?`<button data-a="buy" data-v="${k}">${cur?'Renew':'Piliin'}</button>`:''}${cur?'<small>Selected plan mo</small>':''}</div>`}).join('')+'</div>'}
-const head='<h1>Supabase Authentication</h1><small>I-click ang presyo para lumipat sa dollar o peso.</small>';
-
-async function render(){
- const{data:{session}}=await sb.auth.getSession();
- const s=(await sb.from('settings').select().single()).data; if(s)cfg=s;
- if(!session){me=null;$('app').innerHTML=head+`<div class="box"><h3>Client login</h3>
-  <input id="nm" placeholder="Pangalan (para sa sign up)"><input id="em" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Password (6+ characters)">
-  <button data-a="login">Log in</button><button class="alt" data-a="signup">Sign up</button><button class="alt" data-a="forgot">Forgot password</button></div>`+cards();return}
- me=await run(sb.from('profiles').select().eq('id',session.user.id).single());
- if(me.suspended){$('app').innerHTML=head+'<div class="box">Suspended ang account mo. Kontakin ang admin.</div><button data-a="out">Log out</button>';return}
- view==='admin'&&me.role==='admin'?await admin():await client();
-}
-function tracker(pays){
- const paid=me.plan>1&&me.plan_until, days=paid?Math.ceil((new Date(me.plan_until)-new Date())/864e5):0;
- const wait=pays.some(x=>x.status==='pending'), total=pays.filter(x=>x.status==='approved').reduce((a,x)=>a+ +x.amount,0);
- const st=wait?'⏳ Hinihintay ang approval':!paid?'Free plan, walang bayarin':days<=0?'🔴 Overdue':days<=5?'🟡 Malapit na ang due':'🟢 Bayad';
- return `<div class="box"><h3>Monthly fee tracker</h3><b>${st}</b><br>Monthly fee: ${money(paid?PLANS[me.plan].usd:0)}<br>Next due: ${paid?date(me.plan_until)+(days>0?` (${days} araw pa)`:''):'—'}<br>Total na nabayad: ${money(total)}${paid?`<br><button data-a="buy" data-v="${me.plan}">Bayaran</button>`:''}</div>`}
-async function client(){
- const [note,pays,news]=await Promise.all([
-  run(sb.from('notes').select().eq('user_id',me.id).single()),
-  run(sb.from('payments').select().eq('user_id',me.id).order('id',{ascending:false})),
-  run(sb.from('announcements').select().order('id',{ascending:false}).limit(3))]);
- const p=plan(me);
- // Free plan: nabubura ang notes tuwing 2 buwan
- const start=new Date(Math.max(new Date(note.started_at),new Date(me.plan_until||0))), reset=new Date(start);reset.setMonth(reset.getMonth()+2);
- if(p===1&&reset<new Date()){note.content='';await run(sb.from('notes').update({content:'',started_at:new Date()}).eq('user_id',me.id));return client()}
- $('app').innerHTML=head+`<div class="box"><b>Hi, ${esc(me.name||me.email)}!</b><br>Selected plan: <b>${PLANS[p].n}</b><br>
- <small>${p===1?'Mare-reset ang data sa '+date(reset):'Active hanggang '+date(me.plan_until)}</small></div>`
- +tracker(pays)
- +news.map(a=>`<div class="box">📢 ${esc(a.body)}</div>`).join('')+cards()
- +`<div class="box" id="pay" hidden></div>
- <div class="box"><h3>Cloud notes</h3><textarea id="note" rows="5">${esc(note.content)}</textarea>${p>1?'<small id="st">Auto-save naka-on</small>':'<button data-a="save">Save</button>'}</div>
- <div class="box scroll"><h3>Payment history</h3><table>${pays.map(x=>`<tr><td>${date(x.created_at)}</td><td>Plan ${x.plan}</td><td>${money(x.amount)}</td><td>${esc(x.method)}</td><td>${esc(x.status)}</td></tr>`).join('')||'<tr><td>Wala pang bayad. Pumili ng plan sa taas.</td></tr>'}</table></div>
- <div class="box"><input id="np" type="password" placeholder="Bagong password"><button class="alt" data-a="pass">Change password</button><button class="alt" data-a="out">Log out</button></div>`;
- let t;if(p>1)$('note').oninput=()=>{$('st').textContent='Sine-save…';clearTimeout(t);t=setTimeout(async()=>{await saveNote();if($('st'))$('st').textContent='Saved sa cloud'},800)};
-}
-const saveNote=()=>run(sb.from('notes').update({content:$('note').value}).eq('user_id',me.id));
-
-let users=[],pays=[];
-async function admin(){
- users=await run(sb.from('profiles').select().order('created_at',{ascending:false}));
- pays=await run(sb.from('payments').select('*,profiles(email)').order('id',{ascending:false}));
- const paid=users.filter(u=>plan(u)>1), pend=pays.filter(x=>x.status==='pending');
- $('app').innerHTML=`<h1>Admin panel</h1><button class="alt" data-a="back">Bumalik</button><button class="alt" data-a="csv">Export CSV</button><button class="alt" data-a="peso">$ / ₱</button>
- <div class="grid"><div class="box">Clients<h2>${users.length}</h2></div><div class="box">Paid<h2>${paid.length}</h2></div><div class="box">Monthly revenue<h2>${money(paid.reduce((a,u)=>a+PLANS[plan(u)].usd,0))}</h2></div></div>
- <div class="box scroll"><h3>Pending payments (${pend.length})</h3><table>${pend.map(x=>`<tr><td>${esc(x.profiles?.email)}</td><td>Plan ${x.plan}</td><td>${money(x.amount)}</td><td>${esc(x.method)}</td><td>Ref: ${esc(x.ref)}</td><td><button data-a="ok" data-v="${x.id}">Approve</button><button class="alt" data-a="no" data-v="${x.id}">Reject</button></td></tr>`).join('')||'<tr><td>Walang pending.</td></tr>'}</table></div>
- <div class="box"><h3>Clients</h3><input id="find" placeholder="Hanapin ang email o pangalan"><div class="scroll"><table>${users.map(u=>`<tr class="u"><td>${esc(u.name)}<br><small>${esc(u.email)}</small></td>
- <td><select data-id="${u.id}">${[1,2,3].map(n=>`<option value="${n}" ${plan(u)===n?'selected':''}>Plan ${n}</option>`).join('')}</select></td><td>${date(u.plan_until)}</td>
- <td>${u.role==='admin'?'Admin':`<button class="alt" data-a="sus" data-v="${u.id}">${u.suspended?'Unsuspend':'Suspend'}</button>`}</td></tr>`).join('')}</table></div></div>
- <div class="box"><h3>Announcement</h3><textarea id="ann"></textarea><button data-a="post">I-post</button></div>
- <div class="box"><h3>Settings</h3>Peso rate ($1)<input id="rate" type="number" step="0.01" value="${cfg.php_rate}">GCash number<input id="gc" value="${esc(cfg.gcash)}">PayPal email<input id="pp" value="${esc(cfg.paypal)}"><button data-a="cfg">Save settings</button></div>`;
- $('find').oninput=e=>document.querySelectorAll('tr.u').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
- document.querySelectorAll('select[data-id]').forEach(s=>s.onchange=async()=>{
-  const d=new Date();d.setMonth(d.getMonth()+1);
-  await run(sb.from('profiles').update({plan:+s.value,plan_until:s.value>1?d:null}).eq('id',s.dataset.id));say('Na-update ang plan');render()});
-}
-const creds=()=>({email:$('em').value.trim(),password:$('pw').value});
-const act={
- peso(){peso=!peso;if(!me){const k=['nm','em','pw'].map(i=>$(i).value);render().then(()=>['nm','em','pw'].forEach((i,n)=>$(i).value=k[n]));return}render()},
- async login(){await run(sb.auth.signInWithPassword(creds()));render()},
- async signup(){const d=await run(sb.auth.signUp({...creds(),options:{data:{name:$('nm').value}}}));d.session?render():say('Check mo ang email para i-confirm.')},
- async forgot(){await run(sb.auth.resetPasswordForEmail($('em').value.trim(),{redirectTo:location.href}));say('Naipadala ang reset link.')},
- async out(){await sb.auth.signOut();view='client';render()},
- async pass(){await run(sb.auth.updateUser({password:$('np').value}));say('Napalitan ang password')},
- async save(){await saveNote();say('Saved')},
- buy(v){const b=$('pay');b.hidden=false;b.innerHTML=`<h3>Bayad para sa Plan ${v}</h3>Pumili ng payment option:<br><button data-a="method" data-v="${v}:GCash">GCash</button><button data-a="method" data-v="${v}:PayPal">PayPal</button><div id="how"></div>`;b.scrollIntoView()},
- method(x){const[v,m]=x.split(':'),u=PLANS[v].usd,to=m==='GCash'?cfg.gcash:cfg.paypal,amt=m==='GCash'?'₱'+Math.round(u*cfg.php_rate):'$'+u+' USD';
-  $('how').innerHTML=`<p>Magpadala ng <b>${amt}</b> sa ${m}:<br><b>${esc(to)}</b></p><button class="alt" data-a="copy" data-v="${esc(to)}">Copy</button>${m==='PayPal'?'<a href="https://www.paypal.com/myaccount/transfer/homepage" target="_blank" rel="noopener" style="color:var(--go)">Buksan ang PayPal</a>':''}<input id="ref" placeholder="${m} reference / transaction ID"><button data-a="send" data-v="${x}">Ipadala sa admin</button>`},
- async copy(v){await navigator.clipboard.writeText(v);say('Na-copy')},
- async send(x){const[v,method]=x.split(':'),ref=$('ref').value.trim();if(!ref)return say('Ilagay ang reference number');await run(sb.from('payments').insert({plan:+v,amount:PLANS[v].usd,ref,method}));say('Naipadala. Hintayin ang approval.');render()},
- async ok(v){await run(sb.rpc('review',{pid:+v,ok:true}));render()},
- async no(v){await run(sb.rpc('review',{pid:+v,ok:false}));render()},
- async sus(v){const u=users.find(x=>x.id===v);await run(sb.from('profiles').update({suspended:!u.suspended}).eq('id',v));render()},
- async post(){const body=$('ann').value.trim();if(!body)return;await run(sb.from('announcements').insert({body}));say('Na-post');render()},
- async cfg(){await run(sb.from('settings').update({php_rate:+$('rate').value,gcash:$('gc').value,paypal:$('pp').value}).eq('id',1));say('Saved');render()},
- back(){view='client';render()},
- csv(){const q=s=>'"'+String(s??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
-  const t=['name,email,plan,until',...users.map(u=>[u.name,u.email,plan(u),u.plan_until].map(q).join(','))].join('\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='clients.csv';a.click()}
-};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act[b.dataset.a](b.dataset.v)});
-$('logo').onclick=()=>{if(!me)return say('Mag-log in muna.');if(me.role==='admin'){view='admin';render()}};
-sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')setTimeout(()=>say('Ilagay ang bagong password sa ibaba, tapos Change password.'),500)});
-// ===== 30 EXTRA FEATURES =====
-const get=k=>{try{return localStorage.getItem(k)}catch{return null}}, put=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
-document.head.insertAdjacentHTML('beforeend','<style>.light{color-scheme:light;--bg:#f4f8f6;--card:#fff;--line:#cfdfd7;--text:#12241b;--dim:#557065}.bar{height:10px;background:var(--go);border-radius:5px;margin:3px 0 8px}details{margin:8px 0}</style>');
-const root=document.documentElement; root.classList.toggle('light',get('theme')==='light');
-const btn=(a,t,v='')=>`<button class="alt" data-a="${a}" data-v="${v}">${t}</button>`;
-const box=(t,h)=>`<div class="box"><h3>${t}</h3>${h}</div>`;
-function file(name,text,type='text/plain'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
-const csv=rows=>rows.map(r=>r.map(s=>'"'+String(s??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"').join(',')).join('\n');
-const changed=()=>$('note').dispatchEvent(new Event('input'));
-const daysLeft=d=>Math.ceil((new Date(d)-new Date())/864e5);
-
-const oldRender=render;
-render=async function(){await oldRender();
- if($('pw'))$('pw').insertAdjacentHTML('afterend',btn('eye','👁 Show/Hide'));
- $('app').insertAdjacentHTML('beforeend',`<div>${btn('theme','🌓 Dark/Light')}${btn('share','🔗 Share')}<small id="net">${navigator.onLine?'🟢 Online':'🔴 Offline'}</small></div>`);
-};
-const oldClient=client;
-client=async function(){await oldClient();if($('tools'))return;
- const left=me.plan_until?Math.max(0,daysLeft(me.plan_until)):0;
- const rows=Object.values(PLANS).map(p=>`<tr><td>${p.n}</td><td>${money(p.usd)}</td><td>${money(p.usd*12)}</td></tr>`).join('');
- $('note').closest('.box').insertAdjacentHTML('beforeend',`<div id="tools"><small id="count"></small><br>${btn('ncopy','Copy')}${btn('ndown','Download')}${btn('nstamp','Add date')}${btn('nclear','Clear')}${btn('font','A+/A−')}
-  <label><small>Import .txt</small><input type="file" id="up" accept=".txt"></label><input id="q" placeholder="Hanapin sa notes"><small id="hits"></small></div>`);
- $('app').insertAdjacentHTML('beforeend',
-  (plan(me)>1?box('Subscription',`${left} araw na lang<div class="bar" style="width:${Math.min(100,left/31*100)}%"></div>${btn('ics','📅 Add due date sa calendar')}`):'')
-  +box('Account',`Member since ${date(me.created_at)}<br>${btn('receipt','🧾 Download receipt')}${btn('contact','✉️ Contact admin')}`)
-  +box('Compare plans',`<div class="scroll"><table><tr><th>Plan</th><th>Monthly</th><th>Yearly</th></tr>${rows}</table></div>`)
-  +box('FAQ','<details><summary>Paano magbayad?</summary>Pumili ng plan, GCash o PayPal, tapos ipadala ang transaction ID.</details><details><summary>Kailan ma-a-activate?</summary>Pagka-approve ng admin.</details><details><summary>Nabubura ba ang data?</summary>Sa Free plan lang, kada 2 buwan.</details>'));
- const note=$('note'), count=()=>$('count').textContent=`${(note.value.match(/\S+/g)||[]).length} words · ${note.value.length} characters`;
- note.style.fontSize=get('font')||'16px'; note.addEventListener('input',count); count();
- $('q').oninput=e=>{const t=e.target.value.toLowerCase();$('hits').textContent=t?(note.value.toLowerCase().split(t).length-1)+' match':''};
- $('up').onchange=async e=>{const f=e.target.files[0];if(!f||f.size>100000)return say('Max 100 KB');note.value+=(note.value?'\n':'')+await f.text();changed()};
-};
-const oldAdmin=admin;
-admin=async function(){await oldAdmin();
- const ok=pays.filter(x=>x.status==='approved'), sum=a=>a.reduce((s,x)=>s+ +x.amount,0);
- const month=new Date();month.setDate(1);month.setHours(0,0,0,0);
- const list=a=>a.map(u=>`<div>${esc(u.email)} · ${date(u.plan_until)} <a style="color:var(--go)" href="mailto:${encodeURIComponent(u.email)}?subject=${encodeURIComponent('Payment reminder')}&body=${encodeURIComponent('Hi! Paalala sa monthly fee mo. Due date: '+date(u.plan_until))}">Remind</a></div>`).join('')||'<small>Wala.</small>';
- const subs=users.filter(u=>u.plan>1&&u.plan_until);
- $('app').insertAdjacentHTML('beforeend',
-  box('Earnings',`Total: <b>${money(sum(ok))}</b><br>GCash: ${money(sum(ok.filter(x=>x.method==='GCash')))}<br>PayPal: ${money(sum(ok.filter(x=>x.method==='PayPal')))}<br>Bagong signups ngayong buwan: ${users.filter(u=>new Date(u.created_at)>=month).length}`)
-  +box('Plan distribution',[1,2,3].map(n=>{const c=users.filter(u=>plan(u)===n).length;return `Plan ${n}: ${c}<div class="bar" style="width:${users.length?c/users.length*100:0}%"></div>`}).join(''))
-  +box('Due soon (5 araw)',list(subs.filter(u=>{const d=daysLeft(u.plan_until);return d>0&&d<=5})))
-  +box('Overdue',list(subs.filter(u=>daysLeft(u.plan_until)<=0)))
-  +box('Admin tools',`<select id="fp"><option value="">Lahat ng plan</option><option value="1">Plan 1</option><option value="2">Plan 2</option><option value="3">Plan 3</option></select>${btn('paycsv','Export payments')}${btn('emails','Copy all emails')}${btn('reload','🔄 Refresh')}`));
- $('fp').onchange=e=>document.querySelectorAll('tr.u').forEach(r=>r.hidden=!!e.target.value&&r.querySelector('select').value!==e.target.value);
-};
-Object.assign(act,{
- theme(){put('theme',root.classList.toggle('light')?'light':'dark')},
- eye(){$('pw').type=$('pw').type==='password'?'text':'password'},
- async share(){if(navigator.share)await navigator.share({url:location.origin});else act.copy(location.origin)},
- ncopy(){act.copy($('note').value)},
- ndown(){file('notes.txt',$('note').value)},
- nstamp(){$('note').value+='\n['+new Date().toLocaleString()+'] ';changed()},
- nclear(){if(confirm('Burahin ang notes?')){$('note').value='';changed()}},
- font(){const s=$('note').style.fontSize==='20px'?'16px':'20px';$('note').style.fontSize=s;put('font',s)},
- ics(){const d=new Date(me.plan_until).toISOString().slice(0,10).replace(/-/g,'');file('due.ics',['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//site//due//EN','BEGIN:VEVENT','UID:due-'+d,'DTSTAMP:'+d+'T000000Z','DTSTART;VALUE=DATE:'+d,'SUMMARY:Monthly fee due','END:VEVENT','END:VCALENDAR'].join('\r\n'),'text/calendar')},
- async receipt(){const r=(await run(sb.from('payments').select().eq('user_id',me.id).eq('status','approved').order('id',{ascending:false}).limit(1)))[0];if(!r)return say('Wala pang approved na bayad');file('receipt-'+r.id+'.txt',`RECEIPT #${r.id}\nClient: ${me.email}\nPlan ${r.plan}\nAmount: $${r.amount}\nMethod: ${r.method}\nReference: ${r.ref}\nDate submitted: ${date(r.created_at)}`)},
- contact(){location.href='mailto:'+cfg.paypal},
- paycsv(){file('payments.csv',csv([['email','plan','usd','method','ref','status','date'],...pays.map(x=>[x.profiles?.email,x.plan,x.amount,x.method,x.ref,x.status,x.created_at])]),'text/csv')},
- emails(){act.copy(users.map(u=>u.email).join(', '))},
- reload(){render()}
-});
-addEventListener('online',()=>{if($('net'))$('net').textContent='🟢 Online'});
-addEventListener('offline',()=>{if($('net'))$('net').textContent='🔴 Offline'});
-// ===== 20 MORE FEATURES =====
-const client2=client;
-client=async function(){await client2();if($('more'))return;
- const mine=await run(sb.from('payments').select().eq('user_id',me.id).order('id',{ascending:false}));
- const news=await run(sb.from('announcements').select().order('id',{ascending:false}));
- if($('more'))return;
- $('app').insertAdjacentHTML('beforeend','<div id="more">'
- +box('To-do list <small>(sa device na ito)</small>','<input id="todo" placeholder="Bagong task">'+btn('tadd','Add')+'<div id="todos"></div>')
- +box('Tools',btn('read','🔊 Basahin ang notes')+btn('stop','⏹ Stop')+btn('print','🖨 Print')+btn('gen','🔑 Generate password')+btn('top','⬆ Taas')+'<p id="out"></p>')
- +box('Budget','<input id="mo" type="number" min="1" placeholder="Ilang buwan?"><small id="bud"></small>')
- +box('Payments',btn('myhist','Export history')+'<input id="pf" placeholder="Search payment">')
- +box('Lahat ng announcements',news.map(a=>`<p>${date(a.created_at)}: ${esc(a.body)}</p>`).join('')||'<small>Wala pa.</small>')+'</div>');
- todos();
- $('mo').oninput=e=>$('bud').textContent=[2,3].map(n=>`Plan ${n}: ${money(PLANS[n].usd*Math.max(0,+e.target.value))}`).join(' · ');
- $('pf').oninput=e=>{const t=e.target.value.toLowerCase();[...document.querySelectorAll('h3')].find(h=>h.textContent==='Payment history').parentElement.querySelectorAll('tr').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(t))};
- $('np').insertAdjacentHTML('afterend','<small id="str"></small>');
- $('np').oninput=e=>{const v=e.target.value,n=[v.length>=12,/[A-Z]/.test(v),/\d/.test(v),/\W/.test(v)].filter(Boolean).length;$('str').textContent='Lakas: '+['Mahina','Mahina','Puwede na','Maayos','Malakas'][n]};
- act.myhist=()=>file('my-payments.csv',csv([['date','plan','usd','method','ref','status'],...mine.map(x=>[x.created_at,x.plan,x.amount,x.method,x.ref,x.status])]),'text/csv');
-};
-const tkey=()=>'todos:'+me.id, tl=()=>{try{return JSON.parse(get(tkey()))||[]}catch{return[]}};
-function todos(){$('todos').innerHTML=tl().map((t,i)=>`<div>${btn('tdone',t.d?'✅':'⬜',i)}${esc(t.t)} ${btn('tdel','✕',i)}</div>`).join('')}
-const tsave=l=>{put(tkey(),JSON.stringify(l));todos()};
-
-const admin2=admin;
-admin=async function(){await admin2();
- const news=await run(sb.from('announcements').select().order('id',{ascending:false}));
- const ok=pays.filter(x=>x.status==='approved'), by={}, top={}, refs={};
- ok.forEach(x=>{const m=x.created_at.slice(0,7);by[m]=(by[m]||0)+ +x.amount;const e=x.profiles?.email;top[e]=(top[e]||0)+ +x.amount});
- pays.filter(x=>x.status!=='rejected').forEach(x=>{const k=x.ref.trim().toLowerCase();refs[k]=(refs[k]||0)+1});
- const max=Math.max(1,...Object.values(by)), dup=Object.keys(refs).filter(k=>refs[k]>1);
- const subs=users.filter(u=>plan(u)>1);
- $('app').insertAdjacentHTML('beforeend',
- box('⚠️ Duplicate reference numbers',dup.map(esc).join('<br>')||'<small>Wala.</small>')
- +box('Kita kada buwan',Object.entries(by).sort().slice(-6).map(([m,v])=>`${m}: ${money(v)}<div class="bar" style="width:${v/max*100}%"></div>`).join('')||'<small>Wala pa.</small>')
- +box('Top 5 payers',Object.entries(top).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([e,v])=>`<div>${esc(e)}: ${money(v)}</div>`).join('')||'<small>Wala pa.</small>')
- +box('Yearly projection',money(subs.reduce((s,u)=>s+PLANS[plan(u)].usd*12,0)))
- +box('Lahat ng payments',`<input id="sr" placeholder="Search email, ref, status"><div class="scroll"><table>${pays.map(x=>`<tr class="pr"><td>${esc(x.profiles?.email)}</td><td>${esc(x.ref)}</td><td>${money(x.amount)}</td><td>${esc(x.status)}</td></tr>`).join('')}</table></div>`)
- +box('Manage subscribers',subs.map(u=>`<div>${esc(u.email)} ${btn('extend','+1 buwan',u.id)}${btn('free','Gawing Free',u.id)}</div>`).join('')||'<small>Wala pa.</small>')
- +box('Announcements',btn('tpl','Reminder template','Paalala: bayaran ang monthly fee bago ang due date.')+btn('tpl','Maintenance template','May maintenance ang site. Salamat sa pasensya.')+news.map(a=>`<div>${esc(a.body)} ${btn('adel','Delete',a.id)}</div>`).join(''))
- +box('Reports',btn('backup','💾 Backup JSON')+btn('print','🖨 Print report')));
- $('sr').oninput=e=>document.querySelectorAll('tr.pr').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
-};
-Object.assign(act,{
- tadd(){const t=$('todo').value.trim();if(t){tsave([...tl(),{t,d:false}]);$('todo').value=''}},
- tdone(i){const l=tl();l[i].d=!l[i].d;tsave(l)},
- tdel(i){const l=tl();l.splice(i,1);tsave(l)},
- read(){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance($('note').value))},
- stop(){speechSynthesis.cancel()},
- print(){window.print()},
- gen(){const c='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%';$('out').textContent=[...crypto.getRandomValues(new Uint32Array(16))].map(n=>c[n%c.length]).join('')},
- top(){scrollTo({top:0,behavior:'smooth'})},
- async extend(v){const u=users.find(x=>x.id===v);if(!confirm('Dagdagan ng 1 buwan si '+u.email+'?'))return;const d=new Date(Math.max(new Date(u.plan_until||0),new Date()));d.setMonth(d.getMonth()+1);await run(sb.from('profiles').update({plan_until:d}).eq('id',v));render()},
- async free(v){if(!confirm('Gawing Free ang client?'))return;await run(sb.from('profiles').update({plan:1,plan_until:null}).eq('id',v));render()},
- tpl(v){$('ann').value=v;$('ann').scrollIntoView()},
- async adel(v){if(!confirm('Burahin ang announcement?'))return;await run(sb.from('announcements').delete().eq('id',v));render()},
- backup(){file('backup.json',JSON.stringify({users,pays},null,1),'application/json')}
-});
-// ===== START / DUE DATE EDITOR =====
-const ymd=d=>d?new Date(d).toLocaleDateString('en-CA'):'';
-const nextMonth=s=>{const d=new Date(s+'T12:00'),day=d.getDate();d.setMonth(d.getMonth()+1);if(d.getDate()!==day)d.setDate(0);return ymd(d)};
-const tracker2=tracker;
-tracker=function(p){return tracker2(p).replace('Next due:',`Start date: ${me.plan>1?date(me.plan_start&&me.plan_start+'T12:00'):'—'}<br>Next due:`)};
-const admin3=admin;
-admin=async function(){await admin3();
- $('app').querySelector('.grid').insertAdjacentHTML('afterend',box('📅 Edit start at due date',
- `<label>Client<select id="dc">${users.map(u=>`<option value="${u.id}">${esc(u.email)}</option>`).join('')}</select></label>
- <label>Plan<select id="dp"><option value="2">Plan 2</option><option value="3">Plan 3</option></select></label>
- <div class="two"><label>Start date<input type="date" id="ds"></label><label>Due date<input type="date" id="dd"></label></div>${btn('dsave','💾 Save dates')}`));
- const fill=()=>{const u=users.find(x=>x.id===$('dc').value);if(!u)return;$('dp').value=u.plan>1?u.plan:2;$('ds').value=u.plan_start||ymd(new Date());$('dd').value=ymd(u.plan_until)||nextMonth($('ds').value)};
- $('dc').onchange=fill;$('ds').onchange=()=>{if($('ds').value)$('dd').value=nextMonth($('ds').value)};fill();
-};
-act.dsave=async()=>{const s=$('ds').value,d=$('dd').value;if(!s||!d||d<s)return say('Dapat mas huli ang due date sa start date');
- await run(sb.from('profiles').update({plan:+$('dp').value,plan_start:s,plan_until:new Date(d+'T23:59:59').toISOString()}).eq('id',$('dc').value));say('Na-save ang dates');render()};
-render();
-</script></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Ufbaehs Flasher</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body>
+<nav><strong id="siteName">Ufbaehs Project</strong><div><button class="on" data-tab="flasher">Flasher</button><button data-tab="vault">Firmware Vault</button><button data-tab="guide">Guide</button><button data-tab="pcb">PCB Shop</button><button data-tab="yellow">Project Yellow</button><button data-tab="studio" id="studioTab" hidden>Admin Studio</button></div><small>👥 <span id="visits">–</span></small></nav>
+<div id="toastBox"></div>
+<main>
+<div class="brand"><img id="logo" alt="Logo" hidden><h1 id="headline">Loading...</h1></div>
+<small id="subtitle">Single Merged Binary Web Serial Flasher for ESP32-C5</small>
+<p id="notice" class="card note" hidden></p>
+<p class="bar"><small id="support"></small><button id="share">Share link</button><button id="saveLog">Download console log</button></p>
+<div id="flasher"><div>
+<section class="card"><div class="bar"><span id="fwBtns" class="bar"></span><button id="mCustom">Custom Merge .BIN</button></div>
+<p class="bar"><small id="portState">No COM port connected</small><button id="pick">Select COM Port</button></p></section>
+<section class="card"><h3 id="fwHeading">Firmware (.bin)</h3><div id="adminBox"><p><strong id="fwName">Loading…</strong><small id="fwInfo"></small><small id="parts"></small><small>SHA-256</small><span id="sha"></span> <button id="copySha" type="button">Copy SHA</button></p></div>
+<input id="custom" type="file" accept=".bin" aria-label="Custom merged bin" hidden>
+<div class="two"><label>Flash Address<input id="addr" value="0x0" readonly></label><label>Baud Rate<input value="115,200 bps" readonly></label></div>
+<p><label><input id="erase" type="checkbox" checked> <span id="eraseLabelText">Erase full SPI flash before writing</span></label></p>
+<button id="go" class="go">Flash Single .BIN (Connect COM &amp; Auto-Flash)</button></section>
+<section class="card" id="consoleBox"><div class="bar"><span><span id="flashStateLabel">Flash State:</span> <b id="pct">0%</b></span><button id="mon">UART Monitor</button><button id="copy">Copy</button><button id="clear">Clear</button></div>
+<progress id="bar" max="100" value="0"></progress><pre id="log"></pre>
+<form id="send" class="bar"><input id="cmd" placeholder="Start UART Monitor to send commands" style="flex:1;width:auto"><button id="sendBtn">Send</button></form></section>
+</div><div>
+<section class="card" id="wiringBox"><div class="bar"><h3 id="wiringTitle">ESP32-C5 Bootloader Wiring</h3><button id="openLinks">🛒 Shop Links</button></div><p><img id="wiring" alt="Wiring diagram" hidden></p>
+<div class="two"><small><b id="pinT1">USB D+ / D-</b><br><span id="pinD1">Serial ROM download</span></small><small><b id="pinT2">GPIO28 (BOOT)</b><br><span id="pinD2">LOW for UART download</span></small><small><b id="pinT3">EN (CHIP_PU)</b><br><span id="pinD3">Reset via RTS</span></small><small><b id="pinT4">3V3 / GND</b><br><span id="pinD4">Common ground, 3.3V logic</span></small></div>
+</section>
+<section class="card" id="notesBox" hidden><h3 id="notesTitle">Notes</h3><p id="notesText" style="white-space:pre-line"></p></section>
+<section class="card warn"><h3 id="disclaimerTitle">DISCLAIMER</h3><small id="disclaimer">This device is designed for educational purposes, cybersecurity research, and authorized penetration testing only.</small></section>
+</div></div>
+<div id="guide" hidden><section class="card"><h3 id="guideTitle1">Paano mag-flash</h3><div id="guideSteps" style="white-space:pre-line">1. Gumamit ng Chrome o Edge sa computer.
+2. Isaksak ang board gamit ang USB data cable.
+3. Pindutin ang Select COM Port.
+4. Pindutin ang Flash at hintaying mag-100%.</div></section><section class="card"><h3 id="guideTitle2">Ayaw mag-connect?</h3><p id="guideTrouble" style="white-space:pre-line">Hawakan ang BOOT, pindutin at bitawan ang RESET, bitawan ang BOOT, tapos subukan ulit. Isara rin ang ibang app na gumagamit ng COM port.</p></section>
+<p id="devCredit" class="card note">👨‍💻 Web Designer: CLTX4</p></div>
+<div id="yellow" hidden>
+<section class="card"><h3 id="pyTitle">Project Yellow</h3>
+<div id="pyVideoBox" style="aspect-ratio:16/9;max-width:720px;margin:auto" hidden><iframe id="pyVideo" width="100%" height="100%" src="" title="Project Yellow video" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>
+</section>
+<section class="card"><h3 id="pyStepsTitle">Paano mag-flash</h3><div id="pySteps" style="white-space:pre-line"></div></section>
+<section class="card"><h3>Shop / Parts Links</h3><div id="pyShopList"></div></section>
+</div>
+<div id="pcb" hidden><p class="bar"><small>Mga PCB na ibinebenta</small></p><div id="pcbList"></div></div>
+<div id="vault" hidden><input id="search" type="search" placeholder="Search firmware…"><div id="fwList"></div></div>
+<div id="studio" class="studio" hidden>
+<section class="card"><h3>Admin Studio</h3><p class="subs"><button class="on" data-sub="dash">Dashboard</button><button data-sub="bin">Edit .BIN Files</button><button data-sub="pcbAdmin">PCB Shop</button><button data-sub="yellowAdmin">Project Yellow</button><button data-sub="design">Edit Design</button><button data-sub="files">File Save</button><button data-sub="logs">Flash Logs</button><button data-sub="acct">🔑 Account</button><button data-sub="master" id="masterTabBtn" hidden>👑 Master</button><button id="logout">Sign Out</button></p></section>
+<div data-pane="dash"><div class="card"><h3>Overview</h3><div class="two" id="statsGrid"></div></div></div>
+<div data-pane="yellowAdmin"><form id="yellowForm" class="card"><h3>Project Yellow Page</h3>
+<label>Page title<input name="pyTitle" placeholder="Project Yellow"></label>
+<label>YouTube video link<input name="pyVideo" type="url" placeholder="https://youtu.be/..."></label>
+<label>Steps title<input name="pyStepsTitle" placeholder="Paano mag-flash"></label>
+<label>Steps / instructions<textarea name="pySteps" rows="6" placeholder="1. ...&#10;2. ..."></textarea></label>
+<button>Save Project Yellow</button></form>
+<p><small>Para sa shop/parts links, gamitin ang <b>Edit .BIN Files → Add / edit shop link</b>, ilagay na "Project Yellow" ang Product group.</small></p></div>
+<div data-pane="pcbAdmin"><form id="pcbForm" class="card"><h3>Add / edit PCB listing</h3><input type="hidden" name="id"><input name="name" placeholder="Pangalan ng PCB" required><textarea name="description" placeholder="Detalye"></textarea><input name="price" placeholder="Presyo (hal. ₱350)"><input name="link" type="url" placeholder="Link (Shopee, FB, atbp.)" required><label>Picture link<input name="image_url" type="url" pattern="https://.*" placeholder="https://…"></label><label>o mag-upload<input name="image" type="file" accept="image/*"></label><label><input type="checkbox" name="sold"> Sold na (lalabas na naka-gray)</label><button>Save listing</button> <button type="reset">Clear</button></form><div id="pcbAdmin"></div></div>
+<div data-pane="bin"><form id="fwForm" class="card"><h3>Add / edit firmware</h3><p id="saved"></p><input type="hidden" name="id"><input name="name" placeholder="Name" required><select name="chip"><option>ESP32-C5</option><option>ESP32</option><option>ESP32-S3</option><option>ESP32-C3</option><option>ESP8266</option><option>BW16 (RTL8720DN)</option></select><label>Flashing method<select name="platform"><option value="esp32">ESP32 family (Web Serial dito mismo)</option><option value="ameba">Ameba / BW16 / RTL8720 (gagamit ng opisyal na Realtek tool)</option></select></label><input name="label" placeholder="Button text (hal. ESP32-C5)"><input name="version" placeholder="Version"><textarea name="description" placeholder="Description"></textarea><label>App address (0x10000 kung may bootloader)<input name="address" value="0x0"></label><label>App o Merged .bin<input name="file" type="file" accept=".bin"></label>
+<label>Bootloader .bin<input name="boot" type="file" accept=".bin"></label><div class="two"><label>Bootloader address<input name="boot_address" value="0x2000"></label><label><input type="checkbox" name="boot_remove"> Alisin ang bootloader</label></div>
+<label>Partition table .bin<input name="part" type="file" accept=".bin"></label><div class="two"><label>Partition address<input name="part_address" value="0x8000"></label><label><input type="checkbox" name="part_remove"> Alisin ang partition</label></div><label>Wiring diagram link<input name="wiring_url" type="url" pattern="https://.*" placeholder="https://…"></label><label>o mag-upload<input name="wiring" type="file" accept="image/*"></label><label>Product group (shop links na ipapakita)<input name="group_name" placeholder="hal. Black Packet, Bluetooth Jammer" list="groups"></label><label>Notes / functions (ipapakita sa ilalim ng wiring)<textarea name="notes" placeholder="hal. Dalawang module ang kailangang i-flash: C5 at C3 mini. Isaksak isa-isa."></textarea></label><label>Picture link<input name="image_url" type="url" pattern="https://.*" placeholder="https://…"></label><label>o mag-upload<input name="image" type="file" accept="image/*"></label><label><input type="checkbox" name="published" checked> Published (ipapakita sa publiko, i-untick para itago)</label><button>Save firmware</button> <button type="reset">Clear</button></form><div id="fwAdmin"></div></div>
+<div data-pane="design" hidden><form id="siteForm" class="card"><h3>Design &amp; Layout</h3>
+<label>Site title<input name="title"></label><label>Center title<input name="headline"></label><label>Subtitle<input name="subtitle"></label><label>Notice banner (blank = tago)<input name="notice"></label><label>Disclaimer<textarea name="disclaimer"></textarea></label>
+<div class="two"><label>Accent color<input name="green" type="color"></label><label>Background<input name="bg" type="color"></label><label>Card color<input name="card" type="color"></label><label>Default tab<select name="mode"><option value="admin">ESP32-C5</option><option value="custom">Custom Merge .BIN</option></select></label></div>
+<p><label><input type="checkbox" name="wiringOn"> Wiring</label> <label><input type="checkbox" name="shopOn"> Shop links</label> <label><input type="checkbox" name="consoleOn"> Console</label></p>
+<label>Logo link<input name="logo_url" type="url" pattern="https://.*" placeholder="https://…"></label><input name="logoFile" type="file" accept="image/*" aria-label="Logo file"><label>Wiring diagram link<input name="wiring_url" type="url" pattern="https://.*" placeholder="https://…"></label><input name="wiringFile" type="file" accept="image/*" aria-label="Wiring file">
+<button>Save design</button> <button type="button" id="defaults">Reset Defaults</button></form>
+<form id="shopForm" class="card"><h3>Add / edit shop link</h3><input type="hidden" name="id"><input name="group_name" placeholder="Product group (hal. Black Packet, Bluetooth Jammer)" required list="groups"><datalist id="groups"></datalist><input name="name" placeholder="Part name" required><input name="url" type="url" placeholder="Shop link" required><label>Picture link<input name="image_url" type="url" pattern="https://.*" placeholder="https://…"></label><label>o mag-upload<input name="image" type="file" accept="image/*"></label><button>Save link</button> <button type="reset">Clear</button></form><div id="shopAdmin"></div></div>
+<div data-pane="files" hidden><form id="fileForm" class="card"><h3>File Save</h3><input name="file" type="file" required><button>Upload</button></form><div id="fileList"></div></div>
+<div data-pane="logs" hidden><div id="logList"></div></div>
+<div data-pane="master" hidden>
+<form id="masterForm" class="card"><h3>👑 Master: I-edit ang Guide Page</h3>
+<label>Title 1<input name="guideTitle1" placeholder="Paano mag-flash"></label>
+<label>Steps (isang linya bawat hakbang)<textarea name="guideSteps" rows="5" placeholder="1. Gumamit ng Chrome...&#10;2. Isaksak ang board..."></textarea></label>
+<label>Title 2<input name="guideTitle2" placeholder="Ayaw mag-connect?"></label>
+<label>Troubleshooting text<textarea name="guideTrouble" rows="4"></textarea></label>
+<button>Save Guide Page</button></form>
+<form id="textsForm" class="card"><h3>👑 Master: Lahat ng Text sa Site</h3><p><small>I-edit ang kahit anong label, button text, o pin description.</small></p><div id="textsGrid"></div><button>I-save lahat ng text</button></form>
+<form id="hideAllForm" class="card"><h3>👑 Master: Master Switch</h3>
+<label><input type="checkbox" name="hideAllFirmware"> Itago AGAD ang lahat ng firmware sa publiko (override, hindi binubura)</label>
+<button>Save Switch</button></form></div>
+<div data-pane="acct" hidden><form id="passForm" class="card"><h3>Change Username &amp; Password</h3><input name="current" type="password" placeholder="Current password" required><input name="user" placeholder="New username (blank = same)"><input name="password" type="password" minlength="8" placeholder="New password (blank = same)"><input name="confirm" type="password" placeholder="Confirm new password"><button>Save</button></form></div>
+<p id="msg" role="status"></p></div>
+</main>
+<dialog id="lightbox"><img id="lightboxImg" alt="Larger view"></dialog>
+<dialog id="linksDialog"><button id="closeLinks">Close</button><h3 id="linksTitle">Shop Links</h3><div id="shopList"></div></dialog>
+<dialog id="admin"><button id="close">Close</button>
+<form id="login"><h3>Admin Login</h3><small>Ipasok ang iyong admin account</small>
+<label class="field">👤<input name="user" placeholder="User" autocomplete="username" required></label>
+<label class="field">🔒<input name="password" type="password" placeholder="Password" required></label>
+<button class="go">Log in →</button></form><p id="loginMsg" role="status"></p></dialog>
+<script type="module" src="app.js"></script></body></html>
